@@ -1,8 +1,8 @@
-param([string]$Executable = 'artifacts/qa-open-preview-024/PotPlayerNext.exe')
+param([string]$Executable = 'artifacts/tauri-app/PotPlayerNext.exe')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
-$exe = [IO.Path]::GetFullPath((Join-Path $root $Executable))
+$exe = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($Executable)) { $Executable } else { Join-Path $root $Executable }))
 if (!$exe.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Only a workspace test executable is allowed.' }
 $scope = [guid]::NewGuid().ToString('N')
 $directory = Join-Path $root "artifacts/background-test/$scope"
@@ -12,6 +12,8 @@ function Launch([string]$name, [string]$command = '--background') {
     $info = [Diagnostics.ProcessStartInfo]::new($exe)
     $info.UseShellExecute = $false
     $info.Arguments = $command
+    $info.EnvironmentVariables['LOCALAPPDATA'] = $directory
+    $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
     $info.EnvironmentVariables['PPN_TEST_BACKGROUND_SCOPE'] = $scope
     $info.EnvironmentVariables['PPN_TEST_EVENTS'] = Join-Path $directory "$name.jsonl"
     $p = [Diagnostics.Process]::Start($info)
@@ -51,9 +53,15 @@ try {
     if (!$restart.WaitForExit(15000) -or $restart.ExitCode -ne 0) { throw 'Restart shutdown failed.' }
     $allEvents = @(Get-ChildItem -LiteralPath $directory -Filter '*.jsonl' | ForEach-Object { Get-Content -LiteralPath $_.FullName | ForEach-Object { $_ | ConvertFrom-Json } })
     if ($allEvents | Where-Object name -in @('splash-started','library-window-created','ui-unhandled-error','operation-error')) { throw 'Background path created visible startup UI or reported an error.' }
-    $result = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow.ToString('o'); executableSha256=(Get-FileHash (Join-Path ([IO.Path]::GetDirectoryName($exe)) 'PotPlayerNext.dll')).Hash; scope='Isolated real WinUI background host: hidden/singleton/stop/restart. No injected keys, Explorer interaction, Run registry writes or visual acceptance.'; evidence=@('hidden host alive','switchers disabled','duplicate exits, original alive','MSI stop helper graceful stop','restart after mutex release','no splash or library window') }
+    $result = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow.ToString('o'); executableSha256=(Get-FileHash $exe).Hash; scope='Isolated Tauri helper lifecycle without key hook: hidden/singleton/stop/restart. No injected keys, Explorer interaction, Run registry writes or visual acceptance.'; evidence=@('hidden host alive','switchers disabled','duplicate exits, original alive','MSI stop helper graceful stop','restart after mutex release','no splash or library window') }
     $result | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $root 'artifacts/background-test/results.json')
     Write-Output 'PASS: hidden background host, singleton, shutdown and restart.'
 } finally {
-    foreach ($p in $children) { if (!$p.HasExited) { $p.Kill(); $p.WaitForExit() }; $p.Dispose() }
+    foreach ($p in $children) {
+        if (!$p.HasExited) {
+            if ($PSVersionTable.PSVersion.Major -ge 6) { $p.Kill($true) } else { & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null }
+            $p.WaitForExit()
+        }
+        $p.Dispose()
+    }
 }

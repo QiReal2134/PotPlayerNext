@@ -33,7 +33,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Check Node.js
+        run: |
+          node --version
+          if ([version](node -p "process.versions.node") -lt [version]'22.6.0') { throw 'Node 22.6+ required.' }
       - name: Resolve and validate version
         id: version
         env:
@@ -54,11 +63,15 @@ jobs:
       - name: Build, test and publish
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/build.ps1 -Publish -OutputDirectory artifacts/app -Version $env:VERSION
+        run: ./scripts/build.ps1 -Publish -OutputDirectory artifacts/tauri-app -Version $env:VERSION
+      - name: Check background lifecycle and actual WebView decoding
+        run: |
+          ./scripts/test-background.ps1
+          ./scripts/test-tauri.ps1
       - name: Build MSI and source archive
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/build-installer.ps1 -SkipBuild -PublishDirectory artifacts/app -Version $env:VERSION
+        run: ./scripts/build-installer.ps1 -SkipBuild -PublishDirectory artifacts/tauri-app -Version $env:VERSION
       - name: Inspect MSI registration and resources
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -66,7 +79,7 @@ jobs:
       - name: Assemble portable and checksummed release bundle
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/package-release.ps1 -PublishDirectory artifacts/app -Version $env:VERSION
+        run: ./scripts/package-release.ps1 -PublishDirectory artifacts/tauri-app -Version $env:VERSION
       - name: Upload release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -88,7 +101,8 @@ jobs:
           name: test-evidence
           retention-days: 14
           path: |
-            artifacts/native-smoke/results*.json
+            artifacts/tauri-smoke/*.json
+            artifacts/background-test/results.json
             artifacts/ci-msi-inspection.json
             artifacts/release-script-test/results.json
 

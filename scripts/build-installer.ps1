@@ -1,13 +1,18 @@
-param([string]$Version = '', [string]$PublishDirectory = 'artifacts/release', [switch]$SkipBuild)
+﻿param([string]$Version = '', [string]$PublishDirectory = 'artifacts/tauri-app', [switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
 if (!$Version) { $Version = & "$PSScriptRoot/get-version.ps1" }
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must have three numeric fields.' }
+if ($Version -ne (& "$PSScriptRoot/get-version.ps1")) {throw 'Installer version mismatch'}
 if (!$SkipBuild) { & "$PSScriptRoot/build.ps1" -Publish -OutputDirectory $PublishDirectory -Version $Version }
-$publish = [IO.Path]::GetFullPath((Join-Path $root $PublishDirectory))
-foreach ($name in @('PotPlayerNext.exe','PotPlayerNext.pri','App.xbf','MainWindow.xbf','PreviewWindow.xbf','SplashWindow.xbf','Controls/BrandLogo.xbf','potplayer_next_core.dll')) {
+$publish = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($PublishDirectory)) { $PublishDirectory } else { Join-Path $root $PublishDirectory }))
+$expectedPayload = @('PotPlayerNext.exe','PreviewHost.exe','LICENSE.txt','THIRD-PARTY-NOTICES.md','DEPENDENCIES.txt')
+foreach ($name in $expectedPayload) {
     if (!(Test-Path -LiteralPath (Join-Path $publish $name))) { throw "Missing publish resource: $name" }
+}
+if (Get-ChildItem -LiteralPath $publish -Force | Where-Object Name -NotIn $expectedPayload) {
+    throw 'Publish directory contains unrelated or legacy files.'
 }
 $dotnet = Join-Path $root '.tools/dotnet/dotnet.exe'
 if (!(Test-Path $dotnet)) { $dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
@@ -17,8 +22,10 @@ if (!(Test-Path $wix)) {
     & $dotnet tool install wix --tool-path (Join-Path $root '.tools/wix') --version 6.0.2
     if ($LASTEXITCODE) { throw 'WiX install failed.' }
 }
-& $wix extension add WixToolset.UI.wixext/6.0.2
-if ($LASTEXITCODE) { throw 'WiX UI extension restore failed.' }
+if (!(Test-Path "$root/.wix/extensions/WixToolset.UI.wixext/6.0.2/wixext6/WixToolset.UI.wixext.dll")) {
+    & $wix extension add WixToolset.UI.wixext/6.0.2
+    if ($LASTEXITCODE) { throw 'WiX UI extension restore failed.' }
+}
 $output = Join-Path $root 'artifacts/installer'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $ns = 'http://wixtoolset.org/schemas/v4/wxs'
@@ -79,7 +86,7 @@ $command = '"[#MainExe]" -- "%1"'
 $capabilities = 'Software\PotPlayerNext\Capabilities'
 RegistryValue 'Software\RegisteredApplications' 'PotPlayerNext' $capabilities
 RegistryValue $capabilities 'ApplicationName' 'PotPlayerNext'
-RegistryValue $capabilities 'ApplicationDescription' 'WinUI 3 图片查看器与视频播放器；空格预览、缩略图与临时倍速。'
+RegistryValue $capabilities 'ApplicationDescription' 'Tauri 图片查看器与视频播放器；空格预览、缩略图与临时倍速。'
 RegistryValue $capabilities 'ApplicationIcon' '"[#MainExe]",0'
 RegistryValue 'Software\Classes\Applications\PotPlayerNext.exe' 'FriendlyAppName' 'PotPlayerNext'
 RegistryValue 'Software\Classes\Applications\PotPlayerNext.exe\shell\open\command' '' $command
@@ -113,7 +120,7 @@ $packageWxs = Join-Path $root 'installer/Package.wxs'
 & "$PSScriptRoot/build-installer-art.ps1"
 & $wix build $packageWxs $generated -arch x64 -ext WixToolset.UI.wixext -culture zh-CN -d "Version=$Version" -d "LicenseRtf=$licenseRtf" -d "DialogBmp=$dialogBmp" -d "BannerBmp=$bannerBmp" -o $msi
 if ($LASTEXITCODE) { throw 'MSI build failed.' }
-$hash = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash
-[IO.File]::WriteAllText("$msi.sha256", "$hash  $([IO.Path]::GetFileName($msi))`n")
+$hash = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$msi.sha256", "$hash  $([IO.Path]::GetFileName($msi))`n", [Text.UTF8Encoding]::new($false))
 Write-Host "PASS: MSI $msi ($($payload.Count) payload files), SHA256 $hash"
 & "$PSScriptRoot/build-source.ps1" -Version $Version

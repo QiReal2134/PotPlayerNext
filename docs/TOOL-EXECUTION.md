@@ -39,3 +39,13 @@ Scope Gate：源代码修改限 PotPlayerNext；.NET SDK 安装于项目 `.tools
 0.3.0 性能/格式/beta UI scope：trigger=用户明确要求推送GitHub、扩展格式、优化性能/缩略图/内存并全仓审查；preferred_tool=Current AI Agent / WebFetch / GitHub CLI；selected_tool=注册 apply_patch、exec_command、web.run 与项目.tools/gh；capability_match=本仓库Rust/C#/WinUI修改、官方SDK核对、隔离基准和构建、现有QiReal2134/PotPlayerNext推送；risk=工作区源码和当前仓库公开提交；fallback_reason=原生CLI/API可用，无已连接GitHub写入MCP。分工通过协作工具：格式/原生、缩略图、beta样式，最后复用同一个只读review_all。Scope Gate不覆盖真实安装/Run/UserChoice、不恢复停止的Computer Use、不注入键盘，不强制推送或覆盖既有tag/release。beta默认关闭，保持纯媒体快捷预览。
 
 feedback_gate=扩展名与真实解码能力分开、缓存字节/项数有界、共享取消正确、beta迁移/关闭默认、实测非伪造、全仓最终审查/修复/有限重审/构建通过；exit_condition=本地候选和推送main及Actions验证，性能只报告受测数据，不声称所有机器或全格式极限。新发布仅在版本/标签/CI和包校验完成后，不复用既有标签；如只能完成分支推送，明确未发布。
+
+0.3.1 持续优化 scope：trigger=用户继续优化目标；preferred_tool=Current AI Agent / WebFetch / CLI build adapter；selected_tool=注册 apply_patch、exec_command、web.run；capability_match=本仓库自适应图片解码、缓存节点复用、官方WinUI API核对及独立进程生命周期采样；risk=仅工作区源码、GUID夹具和项目测试子进程；fallback_reason=原生工具可用。Scope Gate不覆盖真实安装/后台/Run/UserChoice，不恢复停止的Computer Use、不注入输入。新增PPN_TEST_CLOSE_AFTER_MS仅在PPN_TEST_EVENTS启用时配置一次性应用自身Close，用于验证自己启动的测试进程正常释放，不是键盘验收。
+
+feedback_gate=原始EXIF尺寸与解码尺寸分开、首帧按物理视口预算、静态图升级单窗串行/关闭取消/GIF不重启动画、缓存容量/权重不变、同夹具旧新DLL哈希及实际进程测量、只读审查与回归通过；exit_condition=有界5轮独立旧新进程、生产逻辑/格式/模式回归后保存本地0.3.1候选，未测的缩放输入/多DPI/Explorer按键不声称已验收。正常启动不分配测试Close计时器、不强制GC/裁剪working set；不为每轮优化重复发布。
+
+0.3.1 审查修复 scope：trigger=用户明确要求修复全仓审查发现的三项问题；preferred_tool=Current AI Agent / CLI build adapter；selected_tool=注册 apply_patch、exec_command及协作工具；capability_match=SVG类型修复、图片换源几何同步、加载期窗口位置保护与生产逻辑回归、WinUI构建和独立进程格式/关闭测试；risk=仅本仓库及独立候选产物；fallback_reason=本地工具可用。Scope Gate不覆盖真实安装/后台进程/系统注册、不恢复停止的Computer Use、不注入输入、不推送或发布。feedback_gate=三个审查问题修复、纯逻辑回归/实际WinUI编译/媒体启动通过、修复只读复核；exit_condition=本地修复候选和证据，物理加载期间拖动/文件编辑后缩放仍注明需实机验收。
+
+0.4.0 格式/纹理主题/工作台 scope：trigger=用户要求更多图片视频格式、三字命名纹理预设和类似Codex的Beta UI；preferred_tool=Current AI Agent / WebFetch / CLI build adapter；selected_tool=注册 apply_patch、exec_command、web.run及协作工具；capability_match=有界流式TGA/PNM解码、官方媒体API/依赖核对、native WinUI纹理/工作台、独立编码夹具与候选验证；risk=本工作区源码、normal NuGetcache官方依赖及独立测试进程；fallback_reason=本地原生适配器可用。Scope Gate不安装系统codec/不改真实安装或Run/UserChoice、不恢复停止的Computer Use、不注入输入、不推送或发布。Beta UI和theme均默认off，分开保存，系统主题和纯媒体快捷预览不变；不使用WebView/逐帧动画/无界纹理。
+
+feedback_gate=格式识别与真实decoder区分、malformed/truncated/RLE/PNM边界/预算/取消检查、3字中文名称和纹理有界/高对比关闭、迁移默认off与独立合并、虚拟化/模板首屏真实缩略图、官方包许可/大小/self-contained gate、最终只读复核；exit_condition=有界本地构建与实际新格式/主题组合验收后保留0.4.0候选，未证实的codec/动画/视觉/实机输入不声称完成。视频增强引擎先独立probe，只有编译/许可/资源边界确认才接入，禁止仅加suffix冒充新解码能力。

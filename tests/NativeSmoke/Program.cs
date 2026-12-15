@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using PotPlayerNext.Services;
 
-// Exercises the same C# P/Invoke adapter as production, with the actual Rust release DLL.
+// Exercises the same C# P/Invoke adapter as test-only, with the actual Rust release DLL.
 var root = Path.GetFullPath("artifacts/native-smoke");
 Directory.CreateDirectory(root);
 var run = Guid.NewGuid().ToString("N");
@@ -49,7 +49,7 @@ try
     Require((await NativeCatalog.ProbeAsync(Path.Combine(large, "20000.jpg"))).Items.Count == 1, "Probe works beyond folder scan limit");
     evidence.Add(new { test = "Probe independent of directory scan limit", passed = true, milliseconds = watch.ElapsedMilliseconds });
     success = true;
-    Console.WriteLine("PASS: real Rust release DLL + production C# ABI adapter.");
+    Console.WriteLine("PASS: real Rust release DLL + test-only C# ABI adapter.");
 }
 catch (Exception error)
 {
@@ -58,7 +58,7 @@ catch (Exception error)
 }
 finally
 {
-    var report = JsonSerializer.Serialize(new { scope = "Rust release DLL and production C# P/Invoke adapter", passed = success, timestampUtc = DateTimeOffset.UtcNow, evidence }, new JsonSerializerOptions { WriteIndented = true });
+    var report = JsonSerializer.Serialize(new { scope = "Rust release DLL and test-only C# P/Invoke adapter", passed = success, timestampUtc = DateTimeOffset.UtcNow, evidence }, new JsonSerializerOptions { WriteIndented = true });
     await File.WriteAllTextAsync(Path.Combine(root, "results.json"), report);
     await File.WriteAllTextAsync(Path.Combine(root, $"results-{run}.json"), report);
     Console.WriteLine(report);

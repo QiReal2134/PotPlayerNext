@@ -1,0 +1,113 @@
+param(
+    [string]$Destination = 'artifacts/app',
+    [switch]$RequireAppLocalCrt
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$destinationPath = if ([IO.Path]::IsPathRooted($Destination)) { [IO.Path]::GetFullPath($Destination) } else { [IO.Path]::GetFullPath((Join-Path $root $Destination)) }
+$rootPrefix = [IO.Path]::GetFullPath($root).TrimEnd([char[]]'\/') + [IO.Path]::DirectorySeparatorChar
+if (!$destinationPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Media verification is scoped to build/publish directories inside this repository.'
+}
+if (!(Test-Path -LiteralPath $destinationPath -PathType Container)) { throw "Build/publish directory missing: $destinationPath" }
+$assetsPath = Join-Path $root 'src/PotPlayerNext/obj/project.assets.json'
+if (!(Test-Path -LiteralPath $assetsPath)) { throw 'Restore the locked WinUI dependencies before media verification.' }
+$assets = Get-Content -LiteralPath $assetsPath -Raw | ConvertFrom-Json
+$pins = @{
+    'FFmpegInteropX' = '2.1.0.81200'
+    'FFmpegInteropX.Desktop.Lib' = '2.1.0'
+    'FFmpegInteropX.Desktop.FFmpeg' = '8.1.2'
+}
+foreach ($pin in $pins.GetEnumerator()) {
+    if (!$assets.libraries.PSObject.Properties[$pin.Key + '/' + $pin.Value]) {
+        throw "Expected pinned media dependency missing: $($pin.Key)/$($pin.Value)"
+    }
+}
+foreach ($library in $assets.libraries.PSObject.Properties.Name) {
+    $parts = $library.Split('/')
+    if ($pins.ContainsKey($parts[0]) -and $parts[1] -ne $pins[$parts[0]]) { throw "Unexpected unreviewed media package version: $library" }
+}
+function Get-PeMachine([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $reader = [IO.BinaryReader]::new($stream)
+    try {
+        if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5a4d) { return 'not-pe' }
+        $stream.Position = 0x3c
+        $offset = $reader.ReadUInt32()
+        if ($offset -gt $stream.Length - 6) { return 'not-pe' }
+        $stream.Position = $offset
+        if ($reader.ReadUInt32() -ne 0x00004550) { return 'not-pe' }
+        switch ($reader.ReadUInt16()) { 0x8664 { return 'x64' }; 0x14c { return 'x86' }; 0xaa64 { return 'arm64' }; default { return 'other' } }
+    } finally { $reader.Dispose(); $stream.Dispose() }
+}
+function Get-RestoredNativePath([string]$PackageId, [string]$Version, [string]$Name) {
+    foreach ($folder in $assets.packageFolders.PSObject.Properties.Name) {
+        $path = Join-Path $folder ($PackageId.ToLowerInvariant() + '/' + $Version + '/runtimes/win-x64/native/' + $Name)
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+    throw "Restored package native binary missing: $PackageId/$Version/$Name"
+}
+$decoderNames = @('avcodec-62.dll','avdevice-62.dll','avfilter-11.dll','avformat-62.dll','avutil-60.dll','swresample-6.dll','swscale-9.dll','FFmpegInteropX.dll')
+$binaryChecks = foreach ($name in $decoderNames) {
+    $path = Join-Path $destinationPath $name
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "App-local media binary missing: $name" }
+    $id = if ($name -eq 'FFmpegInteropX.dll') { 'FFmpegInteropX.Desktop.Lib' } else { 'FFmpegInteropX.Desktop.FFmpeg' }
+    $machine = Get-PeMachine $path
+    if ($machine -ne 'x64') { throw "Media binary has wrong architecture: $name ($machine)" }
+    $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    $packagePath = Get-RestoredNativePath $id $pins[$id] $name
+    if ($sha -ne (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash) {
+        throw "Published binary differs from pinned, restored package: $name"
+    }
+    [ordered]@{ Name = $name; Architecture = $machine; Package = $id; Version = $pins[$id]; Sha256 = $sha; MatchesRestoredPackage = $true }
+}
+if (!(Test-Path -LiteralPath (Join-Path $destinationPath 'FFmpegInteropX.DotNet.dll') -PathType Leaf)) {
+    throw 'Managed FFmpegInteropX projection missing from build/publish output.'
+}
+$licenseNames = @('bzip2.txt','dav1d.txt','ffmpeg.txt','iconv.txt','liblzma.txt','libxml2.txt','openssl.txt','zlib.txt')
+foreach ($name in $licenseNames) {
+    $path = Join-Path $destinationPath ('licenses/FFmpegInteropX.Desktop.FFmpeg-8.1.2/licenses/' + $name)
+    if (!(Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -eq 0) { throw "Published complete component license missing: $name" }
+    foreach ($folder in $assets.packageFolders.PSObject.Properties.Name) {
+        $source = Join-Path $folder ('ffmpeginteropx.desktop.ffmpeg/8.1.2/licenses/' + $name)
+        if (Test-Path -LiteralPath $source) {
+            if ((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $source).Hash) { throw "Published license copy differs from pinned package: $name" }
+            break
+        }
+    }
+}
+$wrapperLicense = Join-Path $destinationPath 'licenses/FFmpegInteropX.Desktop.Lib-2.1.0/LICENSE.txt'
+if (!(Test-Path -LiteralPath $wrapperLicense) -or (Get-Item -LiteralPath $wrapperLicense).Length -lt 10000) {
+    throw 'Published full Apache-2.0 wrapper license missing.'
+}
+# This reads files only. It never loads a decoder, copies CRT files, downloads, installs or changes system state.
+$crtNames = @('msvcp140.dll','concrt140.dll','vcruntime140_1.dll','vcruntime140.dll')
+$crtChecks = foreach ($name in $crtNames) {
+    $appLocal = Join-Path $destinationPath $name
+    $system = Join-Path $env:SystemRoot ('System32/' + $name)
+    $localPresent = Test-Path -LiteralPath $appLocal -PathType Leaf
+    $systemPresent = Test-Path -LiteralPath $system -PathType Leaf
+    $localValid = $false
+    if ($localPresent) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $appLocal
+        $localValid = (Get-PeMachine $appLocal) -eq 'x64' -and $signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match 'O=Microsoft Corporation'
+        if (!$localValid) { throw "App-local CRT is not a valid signed Microsoft x64 release binary: $name" }
+    }
+    [ordered]@{ Name = $name; AppLocalPresent = $localPresent; AppLocalSignedMicrosoftX64 = $localValid; HostSystemFilePresent = $systemPresent }
+}
+$appLocalComplete = @($crtChecks | Where-Object { !$_.AppLocalSignedMicrosoftX64 }).Count -eq 0
+$result = [ordered]@{
+    Destination = $destinationPath
+    StaticDependencyVerificationOnly = $true
+    NativeActivationPerformed = $false
+    DecoderBinariesMatchPinnedPackages = $true
+    CompleteLicensesPresent = $true
+    FfmpegAppLocalCrtComplete = $appLocalComplete
+    PortableFfmpegDeploymentValidated = $false
+    DeploymentPrerequisite = 'The optional FFmpeg fallback requires the official supported Microsoft Visual C++ 2015-2022 x64 Runtime on the destination machine unless an independently licensed and validated app-local CRT deployment is supplied. The installer does not install it automatically.'
+    OfficialRuntimePage = 'https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170'
+    BinaryChecks = @($binaryChecks)
+    CrtChecks = @($crtChecks)
+}
+$result | ConvertTo-Json -Depth 6
+if ($RequireAppLocalCrt -and !$appLocalComplete) { throw 'App-local CRT gate failed. No CRT was copied; this output is not a fully self-contained FFmpeg deployment.' }

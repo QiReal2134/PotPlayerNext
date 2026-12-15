@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+  <metadata>
+    <id>FFmpegInteropX.Desktop.FFmpeg</id>
+    <version>8.1.2</version>
+    <authors>FFmpegInteropX</authors>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">LGPL-2.1-or-later AND Zlib AND MIT</license>
+    <licenseUrl>https://licenses.nuget.org/LGPL-2.1-or-later%20AND%20Zlib%20AND%20MIT</licenseUrl>
+    <readme>docs\README.md</readme>
+    <projectUrl>https://github.com/ffmpeginteropx/FFmpegInteropX</projectUrl>
+    <description>FFmpeg dlls for Windows Desktop Apps (WinUI and Non-WinUI)</description>
+    <repository type="git" url="https://git.ffmpeg.org/ffmpeg.git" commit="38b88335f99e76ed89ff3c93f877fdefce736c13" />
+    <dependencies>
+      <group targetFramework="net6.0-windows10.0.17763" />
+      <group targetFramework="native0.0" />
+    </dependencies>
+  </metadata>
+</package>

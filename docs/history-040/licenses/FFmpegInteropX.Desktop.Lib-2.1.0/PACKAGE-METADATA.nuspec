@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>FFmpegInteropX.Desktop.Lib</id>
+    <version>2.1.0</version>
+    <authors>FFmpegInteropX</authors>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">Apache-2.0</license>
+    <licenseUrl>https://licenses.nuget.org/Apache-2.0</licenseUrl>
+    <readme>docs\README.md</readme>
+    <projectUrl>https://github.com/ffmpeginteropx/FFmpegInteropX</projectUrl>
+    <description>FFmpeg decoding library for Windows Desktop Apps (WinUI and Non-WinUI)</description>
+    <repository type="git" url="https://github.com/ffmpeginteropx/FFmpegInteropX.git" branch="release/v2.1" commit="841fc8e79346a235906f1dbd45be53034b2e2f52" />
+    <dependencies>
+      <group targetFramework="net6.0-windows10.0.17763">
+        <dependency id="Microsoft.Windows.CsWinRT" version="2.2.0" />
+      </group>
+      <group targetFramework="native0.0" />
+    </dependencies>
+  </metadata>
+</package>

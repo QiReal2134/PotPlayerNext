@@ -1,11 +1,12 @@
-param([string]$MsiPath = 'artifacts/installer/PotPlayerNext-0.2.4-win-x64.msi', [string]$TargetDirectory = 'artifacts/installer-test/installed-app', [switch]$KeepInstalled)
+param([string]$MsiPath = '', [string]$TargetDirectory = 'artifacts/installer-test/installed-app', [switch]$KeepInstalled)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
-$msi = [IO.Path]::GetFullPath((Join-Path $root $MsiPath))
+if (!$MsiPath) { $MsiPath="artifacts/installer/PotPlayerNext-$(& "$PSScriptRoot/get-version.ps1")-win-x64.msi" }
+$msi = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($MsiPath)) { $MsiPath } else { Join-Path $root $MsiPath }))
 if (!(Test-Path -LiteralPath $msi)) { throw 'MSI not found.' }
 $evidence = Join-Path $root 'artifacts/installer-test'
-$target = [IO.Path]::GetFullPath((Join-Path $root $TargetDirectory))
+$target = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($TargetDirectory)) { $TargetDirectory } else { Join-Path $root $TargetDirectory }))
 if (!$target.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Test install target must stay inside workspace.' }
 if (Test-Path -LiteralPath $target) { throw 'Test target already exists: do not overwrite an earlier installation.' }
 if ((Get-ItemProperty 'HKCU:/Software/RegisteredApplications' -Name PotPlayerNext -ErrorAction SilentlyContinue).PotPlayerNext) { throw 'Existing PotPlayerNext registration found: do not overwrite a user installation.' }
@@ -33,7 +34,7 @@ try {
     $process = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList "/i `"$msi`" /qn INSTALLFOLDER=`"$target`" REBOOT=ReallySuppress /l*v `"$installLog`""
     if ($process.ExitCode -notin @(0,3010)) { throw "MSI install failed: $($process.ExitCode). See $installLog" }
     $installed = $true
-    foreach ($resource in @('PotPlayerNext.exe','PotPlayerNext.pri','MainWindow.xbf','PreviewWindow.xbf','potplayer_next_core.dll','LICENSE.txt')) {
+    foreach ($resource in @('PotPlayerNext.exe','PreviewHost.exe','DEPENDENCIES.txt','LICENSE.txt','THIRD-PARTY-NOTICES.md')) {
         if (!(Test-Path -LiteralPath (Join-Path $target $resource))) { throw "Installed payload missing: $resource" }
     }
     $capabilities = (Get-ItemProperty 'HKCU:/Software/RegisteredApplications' -Name PotPlayerNext).PotPlayerNext
@@ -58,9 +59,9 @@ try {
     if (!(Test-Path $dotnet)) { $dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
     & $dotnet run --project tests/ShellLaunch/ShellLaunch.csproj -c Release -- (Join-Path $target 'PotPlayerNext.exe')
     if ($LASTEXITCODE) { throw 'Installed app shell launch test failed.' }
-    $report = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow; productCode=$productCode; msiSha256=(Get-FileHash $msi -Algorithm SHA256).Hash; installExitCode=$process.ExitCode; repairExitCode=$repair.ExitCode; associations=20; defaultChoicesUnchanged=$true; scope='MSI payload and HKCU registration, not visual/default-choice end-to-end'; installedFiles=(Get-ChildItem $target -Recurse -File).Count }
+    $report = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow; productCode=$productCode; msiSha256=(Get-FileHash $msi -Algorithm SHA256).Hash; installExitCode=$process.ExitCode; repairExitCode=$repair.ExitCode; associations=($types.image.Count+$types.video.Count); defaultChoicesUnchanged=$true; scope='MSI payload and HKCU registration, not visual/default-choice end-to-end'; installedFiles=(Get-ChildItem $target -Recurse -File).Count }
     $report | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $evidence 'install-results.json')
-    Write-Host "PASS: MSI payload, 20 associations, quoted shell commands, defaults unchanged. Product $productCode"
+    Write-Host "PASS: MSI payload, declared associations, quoted shell commands, defaults unchanged. Product $productCode"
 } finally {
     if ($installed -and !$KeepInstalled) {
         $uninstallLog = Join-Path $evidence 'uninstall.log'
@@ -69,6 +70,7 @@ try {
         if (Test-Path (Join-Path $target 'PotPlayerNext.exe')) { throw 'Uninstall left the executable.' }
         if (@(Get-ChildItem -LiteralPath $target -File -Recurse -ErrorAction SilentlyContinue).Count -ne 0) { throw 'Uninstall left installed payload files.' }
         if ((Get-ItemProperty 'HKCU:/Software/RegisteredApplications' -Name PotPlayerNext -ErrorAction SilentlyContinue).PotPlayerNext) { throw 'Uninstall left default-app registration.' }
+        if ((Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run' -Name PotPlayerNextPreview -ErrorAction SilentlyContinue).PotPlayerNextPreview) { throw 'Uninstall left preview startup registration.' }
         foreach ($key in @('HKCU:/Software/Classes/PotPlayerNext.Image','HKCU:/Software/Classes/PotPlayerNext.Video','HKCU:/Software/PotPlayerNext/Capabilities','HKCU:/Software/Classes/Applications/PotPlayerNext.exe')) {
             if (Test-Path $key) { throw "Uninstall left registration: $key" }
         }

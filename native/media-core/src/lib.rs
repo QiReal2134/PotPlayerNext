@@ -65,16 +65,21 @@ fn extensions() -> &'static [(&'static str, &'static str)] {
     })
 }
 
-/// Classifies recognized extensions. Actual decoding depends on the installed Windows codecs.
+/// Catalog recognition only. The viewer chooses WebView, Rust image or optional FFmpeg.
 pub fn media_kind(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_str()?;
+    let bytes = ext.as_bytes();
+    if bytes.is_empty() || bytes.len() > 16 {
+        return None;
+    }
+    let mut lower = [0u8; 16];
+    for (dst, &src) in lower.iter_mut().zip(bytes.iter()) {
+        *dst = src.to_ascii_lowercase();
+    }
+    let needle = &lower[..bytes.len()];
     let entries = extensions();
     entries
-        .binary_search_by(|(candidate, _)| {
-            candidate
-                .bytes()
-                .cmp(ext.bytes().map(|byte| byte.to_ascii_lowercase()))
-        })
+        .binary_search_by(|(candidate, _)| candidate.as_bytes().cmp(needle))
         .ok()
         .map(|index| entries[index].1)
 }
@@ -84,9 +89,23 @@ pub fn scan_folder(folder: &Path) -> ScanResult {
     scan_folder_with_limit(folder, MAX_ITEMS)
 }
 
+fn folder_prefix(folder: &Path) -> Option<String> {
+    let raw = folder.to_str()?;
+    let mut prefix = String::with_capacity(raw.len() + 1);
+    prefix.push_str(raw);
+    if !prefix.is_empty() && !prefix.ends_with(['\\', '/']) {
+        prefix.push(std::path::MAIN_SEPARATOR);
+    }
+    Some(prefix)
+}
+
 fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
     let limit = limit.min(MAX_ITEMS);
     let mut result = ScanResult::default();
+    let Some(prefix) = folder_prefix(folder) else {
+        result.error = Some("Path is not UTF-8".into());
+        return result;
+    };
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) => {
@@ -95,7 +114,7 @@ fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
         }
     };
     // Cache one case-folded key per included name, not a second clone of every original name.
-    let mut included = Vec::with_capacity(limit.min(128));
+    let mut included = Vec::with_capacity(limit.min(1024));
     // Non-recursive by design: never follow junctions or load entire disks.
     for entry in entries {
         let entry = match entry {
@@ -135,12 +154,24 @@ fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
             result.truncated = true;
             break;
         }
-        let name = name.to_string_lossy().into_owned();
+        let Some(name_str) = name.to_str() else {
+            result.skipped += 1;
+            continue;
+        };
+        let name = name_str.to_owned();
+        let sort_key = if name.is_ascii() {
+            name.to_ascii_lowercase()
+        } else {
+            name.to_lowercase()
+        };
+        let mut path = String::with_capacity(prefix.len() + name.len());
+        path.push_str(&prefix);
+        path.push_str(&name);
         included.push((
-            name.to_lowercase(),
+            sort_key,
             MediaItem {
                 name,
-                path: entry.path().to_string_lossy().into_owned(),
+                path,
                 kind,
                 bytes: metadata.len(),
             },
@@ -162,15 +193,25 @@ pub fn probe_file(path: &Path) -> ScanResult {
         result.error = Some("Unsupported media extension".into());
         return result;
     };
+    let Some(path_str) = path.to_str() else {
+        result.error = Some("Path is not UTF-8".into());
+        return result;
+    };
+    let name = match path.file_name() {
+        Some(n) => match n.to_str() {
+            Some(s) => s.to_owned(),
+            None => {
+                result.error = Some("Path is not UTF-8".into());
+                return result;
+            }
+        },
+        None => String::new(),
+    };
     // As in directory scans, never resolve a symlink/reparse-point target for quick preview.
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() => result.items.push(MediaItem {
-            path: path.to_string_lossy().into_owned(),
-            name: path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
+            path: path_str.to_owned(),
+            name,
             kind,
             bytes: metadata.len(),
         }),
@@ -267,6 +308,12 @@ mod tests {
             "vector.SVG",
             "icon.ICO",
             "photo.JXR",
+            "photo.JFIF",
+            "image.TGA",
+            "image.PBM",
+            "image.PGM",
+            "image.PPM",
+            "image.PNM",
             "photo.HEIF",
             "photo.AVIF",
             "raw.CR3",
@@ -274,7 +321,25 @@ mod tests {
         ] {
             assert_eq!(media_kind(Path::new(name)), Some("image"));
         }
-        for name in ["clip.M2TS", "clip.MTS", "clip.ASF", "clip.3GP", "clip.VOB"] {
+        for name in [
+            "clip.M2TS",
+            "clip.MTS",
+            "clip.ASF",
+            "clip.3GP",
+            "clip.VOB",
+            "clip.MP4V",
+            "clip.3GPP",
+            "clip.3GP2",
+            "clip.FLV",
+            "clip.F4V",
+            "clip.OGV",
+            "clip.OGM",
+            "clip.RM",
+            "clip.RMVB",
+            "clip.QT",
+            "clip.M2T",
+            "clip.DIVX",
+        ] {
             assert_eq!(media_kind(Path::new(name)), Some("video"));
         }
         for name in [
@@ -283,6 +348,11 @@ mod tests {
             "image.jрg",
             "folder.",
             "image.png ",
+            "clip.flv.exe",
+            "clip.ogv.tmp",
+            "clip.ogm ",
+            "clip.rmvb.bak",
+            "clip.оgv",
         ] {
             assert_eq!(media_kind(Path::new(name)), None);
         }

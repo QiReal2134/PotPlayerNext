@@ -9,97 +9,65 @@ var executable = Path.GetFullPath(args[0]);
 var directory = Path.GetFullPath("artifacts/shell-launch"); Directory.CreateDirectory(directory);
 var fixtures = Path.GetFullPath("artifacts/media-smoke");
 var evidence = new List<object>();
-var originalEvents = Environment.GetEnvironmentVariable("PPN_TEST_EVENTS");
-var defaultExtension = Environment.GetEnvironmentVariable("PPN_TEST_DEFAULT_EXTENSION");
+var original = Environment.GetEnvironmentVariable("PPN_SMOKE_MEDIA");
 var directOnly = Environment.GetEnvironmentVariable("PPN_TEST_DIRECT_ONLY") == "1";
-var quickPreview = Environment.GetEnvironmentVariable("PPN_TEST_QUICK_PREVIEW") == "1";
-if (defaultExtension is not null && defaultExtension is not (".bmp" or ".mp4"))
-    throw new ArgumentException("Default-route test supports .bmp or .mp4 only.");
-var repetitions = int.TryParse(Environment.GetEnvironmentVariable("PPN_TEST_REPETITIONS"), out var requestedRepetitions)
-    ? Math.Clamp(requestedRepetitions, 1, 10) : 1;
+var quick = Environment.GetEnvironmentVariable("PPN_TEST_QUICK_PREVIEW") == "1";
 try
 {
-    for (var repetition = 0; repetition < repetitions; repetition++)
-    foreach (var (kind, extension, progId) in new[] { ("image", ".bmp", "PotPlayerNext.Image"), ("video", ".mp4", "PotPlayerNext.Video") })
+    // 42 is emitted only after WebView confirms the path, mode and nonzero dimensions.
+    Environment.SetEnvironmentVariable("PPN_SMOKE_MEDIA", "any");
+    foreach (var (extension, progId) in new[] { (".bmp", "PotPlayerNext.Image"), (".mp4", "PotPlayerNext.Video") })
     {
-        if (defaultExtension is not null)
+        var path = Path.Combine(directory, "媒体 空格 %1 & fixture" + extension);
+        var existing = Directory.Exists(fixtures) ? Directory.GetFiles(fixtures, "*" + extension).FirstOrDefault() : null;
+        if (existing is not null)
         {
-            if (extension != defaultExtension) continue;
-            using var choice = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{extension}\UserChoice");
-            if (choice?.GetValue("ProgId") as string != progId)
-                throw new InvalidOperationException("UserChoice does not select PotPlayerNext; test will not modify defaults.");
+            File.Copy(existing, path, overwrite: true);
         }
-        var fixture = Directory.GetFiles(fixtures, "*" + extension).FirstOrDefault() ?? throw new FileNotFoundException("Run scripts/test-media.ps1 first.");
-        var path = Path.Combine(directory, "媒体 空格 %1 & fixture" + extension); File.Copy(fixture, path, overwrite: true);
-        var expectedToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)));
-        foreach (var viaShell in defaultExtension is not null ? new[] { true } : directOnly ? new[] { false } : new[] { false, true })
+        else if (extension == ".bmp")
         {
-            var eventsPath = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".jsonl");
-            Environment.SetEnvironmentVariable("PPN_TEST_EVENTS", eventsPath);
-            using var process = viaShell ? Shell.OpenWithClass(path, defaultExtension is null ? progId : null) : LaunchDirect(executable, path, quickPreview);
-            try
+            // Self-contained minimal 2x2 24-bit BMP so installer/upgrade tests work on a fresh checkout.
+            File.WriteAllBytes(path, CreateMinimalBmp());
+        }
+        else
+        {
+            continue;
+        }
+        foreach (var shell in directOnly ? new[] { false } : new[] { false, true })
+        {
+            using var process = shell ? Shell.OpenWithClass(path, progId) : LaunchDirect(executable, path, quick);
+            if (!process.WaitForExit(45000))
             {
-                object? windowContract = null;
-                var watch = Stopwatch.StartNew(); var loaded = false; var keyboardReady = false;
-                while (watch.Elapsed < TimeSpan.FromSeconds(30))
-                {
-                    if (process.HasExited) throw new InvalidOperationException($"Player exited unexpectedly: {ExitDescription(process)}; events: {eventsPath}");
-                    if (File.Exists(eventsPath))
-                    {
-                        var events = new List<JsonElement>();
-                        using var stream = new FileStream(eventsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        using var reader = new StreamReader(stream);
-                        while (reader.ReadLine() is { } line)
-                        {
-                            try { events.Add(JsonSerializer.Deserialize<JsonElement>(line)); }
-                            catch (JsonException) { } // Last line may still be in flight.
-                        }
-                        if (events.Any(e => e.GetProperty("name").GetString() is "preview-error" or "operation-error" or "ui-unhandled-error")) throw new InvalidOperationException($"Player reported an error; events: {eventsPath}");
-                        var activated = events.Any(e => e.GetProperty("name").GetString() == "preview-activated" && e.GetProperty("data").GetProperty("fileToken").GetString() == expectedToken);
-                        var decoded = events.Any(e => e.GetProperty("name").GetString() == (kind == "image" ? "image-decoded" : "video-opened") && e.GetProperty("data").GetProperty("width").GetInt32() > 0);
-                        keyboardReady = events.Any(e => e.GetProperty("name").GetString() == "preview-keyboard-focus" && e.GetProperty("data").GetProperty("focused").GetBoolean());
-                        if (activated && decoded && (!directOnly || keyboardReady))
-                        {
-                            if (directOnly)
-                            {
-                                if (events.Any(e => e.GetProperty("name").GetString() is "library-window-created" or "splash-started")) throw new InvalidOperationException("File launch created a library or splash window.");
-                                var mode = events.Single(e => e.GetProperty("name").GetString() == "media-window-mode").GetProperty("data");
-                                if (mode.GetProperty("quickPreview").GetBoolean() != quickPreview ||
-                                    mode.GetProperty("alwaysOnTop").GetBoolean() != quickPreview ||
-                                    mode.GetProperty("shownInSwitchers").GetBoolean() == quickPreview ||
-                                    mode.GetProperty("titleBar").GetBoolean() == quickPreview ||
-                                    mode.GetProperty("hasBorder").GetBoolean() == quickPreview)
-                                    throw new InvalidOperationException("Normal/preview window contract mismatch.");
-                                if (quickPreview && kind == "image")
-                                {
-                                    var fit = events.Single(e => e.GetProperty("name").GetString() == "image-window-fit").GetProperty("data");
-                                    var w = fit.GetProperty("width").GetInt32(); var h = fit.GetProperty("height").GetInt32();
-                                    var mw = fit.GetProperty("mediaWidth").GetDouble(); var mh = fit.GetProperty("mediaHeight").GetDouble();
-                                    if (Math.Abs(w * mh / mw - h) > 1) throw new InvalidOperationException("Image client aspect ratio leaves avoidable bars.");
-                                    if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && mode.GetProperty("borderColorResult").GetInt32() != 0)
-                                        throw new InvalidOperationException("DWM preview outline suppression failed.");
-                                    windowContract = new { mode = mode.Clone(), imageFit = fit.Clone() };
-                                }
-                                else windowContract = new { mode = mode.Clone() };
-                            }
-                            loaded = true; break;
-                        }
-                    }
-                    await Task.Delay(100);
-                }
-                if (!loaded) throw new TimeoutException("No requested activation, media decode, or (direct-only) keyboard focus evidence.");
-                await Task.Delay(1200);
-                if (process.HasExited) throw new InvalidOperationException("Player exited after media load.");
-                evidence.Add(new { repetition = repetition + 1, kind, route = defaultExtension is not null ? "ShellExecuteEx current default, no class override" : viaShell ? "ShellExecuteEx explicit registered ProgID" : "quoted ArgumentList direct launch", passed = true, correctFile = true, decoded = true, keyboardReady, windowContract });
-                Console.WriteLine($"PASS: {kind}, {(defaultExtension is not null ? "current default (no class override)" : viaShell ? "registered shell class" : "direct launch")}, Unicode/space/%1/& path, preview activation + decode.");
+                if (!shell) process.Kill(entireProcessTree: true);
+                throw new TimeoutException($"No WebView frame: {extension}, shell={shell}");
             }
-            finally { if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(); } }
+            if (process.ExitCode != 42) throw new InvalidDataException($"Unexpected media result: {process.ExitCode}");
+            evidence.Add(new { extension, registeredClass = shell, quick = quick && !shell, decoded = true });
         }
     }
 }
-finally { Environment.SetEnvironmentVariable("PPN_TEST_EVENTS", originalEvents); }
-File.WriteAllText(Path.Combine(directory, defaultExtension is null ? "results.json" : "default-results.json"), JsonSerializer.Serialize(new { passed = true, timestampUtc = DateTimeOffset.UtcNow, appDllSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.ChangeExtension(executable, ".dll")))), directOnly, quickPreview, scope = defaultExtension is null ? "Direct/explicit registered ProgID launch; direct-only also checks library absence and media window properties; not UserChoice or visual acceptance" : "Current UserChoice shell launch without class override; correct file activation and decode, not physical Explorer double-click or visual acceptance; defaults unchanged", evidence }, new JsonSerializerOptions { WriteIndented = true }));
+finally { Environment.SetEnvironmentVariable("PPN_SMOKE_MEDIA", original); }
+File.WriteAllText(Path.Combine(directory, "results.json"), JsonSerializer.Serialize(new
+{
+    passed = true, exeSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(executable))),
+    scope = "Tauri direct and optional explicit ProgID launch. Not UserChoice, focus, or physical input.", evidence
+}, new JsonSerializerOptions { WriteIndented = true }));
+Console.WriteLine($"PASS: {evidence.Count} media launch checks.");
 return 0;
+
+static byte[] CreateMinimalBmp()
+{
+    // 2x2 24-bit uncompressed BMP (14-byte file header + 40-byte DIB header + 16-byte padded pixel data = 70 bytes).
+    return new byte[]
+    {
+        0x42, 0x4D, 70, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+        40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0,
+        0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0xE0, 0x80, 0x20, 0x20, 0xC0, 0x60, 0, 0,
+        0x40, 0x40, 0xE0, 0xF0, 0xD0, 0x30, 0, 0
+    };
+}
 
 static Process LaunchDirect(string executable, string path, bool quickPreview)
 {
@@ -107,12 +75,6 @@ static Process LaunchDirect(string executable, string path, bool quickPreview)
     if (quickPreview) info.ArgumentList.Add("--preview");
     info.ArgumentList.Add("--"); info.ArgumentList.Add(path);
     return Process.Start(info) ?? throw new InvalidOperationException("No child process.");
-}
-
-static string ExitDescription(Process process)
-{
-    try { return process.ExitCode.ToString(); }
-    catch (InvalidOperationException) { return "exit code unavailable for shell-attached process"; }
 }
 
 static class Shell

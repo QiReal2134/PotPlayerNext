@@ -4,14 +4,25 @@ Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent
 $output = Join-Path $root $OutputDirectory
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$icoBytes = [System.IO.File]::ReadAllBytes((Join-Path $root 'src/PotPlayerNext/Assets/app.ico'))
-$pngIndex = -1
-for ($i = 0; $i -lt $icoBytes.Length - 4; $i++) {
-    if ($icoBytes[$i] -eq 0x89 -and $icoBytes[$i+1] -eq 0x50 -and $icoBytes[$i+2] -eq 0x4E -and $icoBytes[$i+3] -eq 0x47) {
-        $pngIndex = $i
+$icoBytes = [System.IO.File]::ReadAllBytes((Join-Path $root 'ui-ts/src-tauri/icons/icon.ico'))
+if ($icoBytes.Length -lt 6 -or [BitConverter]::ToUInt16($icoBytes, 0) -ne 0 -or [BitConverter]::ToUInt16($icoBytes, 2) -ne 1) {
+    throw 'Invalid ICO header in ui-ts/src-tauri/icons/icon.ico'
+}
+$count = [BitConverter]::ToUInt16($icoBytes, 4)
+$best = $null
+for ($i = 0; $i -lt $count; $i++) {
+    $entryOff = 6 + $i * 16
+    if ($entryOff + 16 -gt $icoBytes.Length) { break }
+    $w = if ($icoBytes[$entryOff] -eq 0) { 256 } else { [int]$icoBytes[$entryOff] }
+    $size = [BitConverter]::ToUInt32($icoBytes, $entryOff + 8)
+    $off = [BitConverter]::ToUInt32($icoBytes, $entryOff + 12)
+    if ($off + $size -gt $icoBytes.Length -or $size -lt 8) { continue }
+    if ($icoBytes[$off] -eq 0x89 -and $icoBytes[$off+1] -eq 0x50 -and $icoBytes[$off+2] -eq 0x4E -and $icoBytes[$off+3] -eq 0x47) {
+        if ($null -eq $best -or $w -gt $best.Width) { $best = @{ Width=$w; Offset=[int]$off; Size=[int]$size } }
     }
 }
-$ms = [System.IO.MemoryStream]::new($icoBytes, $pngIndex, $icoBytes.Length - $pngIndex)
+if ($null -eq $best) { throw 'No PNG-encoded icon entry found in ui-ts/src-tauri/icons/icon.ico' }
+$ms = [System.IO.MemoryStream]::new($icoBytes, $best.Offset, $best.Size)
 $iconBmp = [System.Drawing.Bitmap]::FromStream($ms)
 try {
     foreach ($kind in @('dialog','banner')) {
@@ -32,7 +43,7 @@ try {
                 $font = [Drawing.Font]::new('Segoe UI',12,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
                 $g.DrawString('PotPlayerNext',$font,[Drawing.Brushes]::White,24,159); $font.Dispose()
                 $font = [Drawing.Font]::new('Segoe UI',10,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
-                $g.DrawString("IMAGES + VIDEO`nNATIVE WINUI 3",$font,[Drawing.Brushes]::White,25,190)
+                $g.DrawString("IMAGES + VIDEO`nTAURI + RUST",$font,[Drawing.Brushes]::White,25,190)
                 $g.DrawString('OPEN SOURCE / GPL-3.0',$font,[Drawing.Brushes]::White,17,280); $font.Dispose()
             } else {
                 $g.DrawImage($iconBmp,[Drawing.Rectangle]::new(442,9,40,40))

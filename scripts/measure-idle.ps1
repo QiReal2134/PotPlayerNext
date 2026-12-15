@@ -27,7 +27,7 @@ while ($clock.Elapsed.TotalSeconds -lt $DurationSeconds) {
 }
 $counter = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $ProcessId"
 $privateWorkingSet += [pscustomobject]@{seconds=[Math]::Round($clock.Elapsed.TotalSeconds,3); bytes=$counter.WorkingSetPrivate}
-$report = @{ timestampUtc=[DateTimeOffset]::UtcNow; scenario='Independent WinUI main window with 6 fixture thumbnails, video preview closed; warm process; other test instances may share DLL pages'; osVersion=[Environment]::OSVersion.Version.ToString(); logicalProcessors=[Environment]::ProcessorCount; scope='One local 60-second sample, not cold-start/4K/leak or cross-machine benchmark'; samples=$samples; privateWorkingSetSamples=$privateWorkingSet; meanNormalizedCpuPercent=($samples.normalizedCpuPercent | Measure-Object -Average).Average }
+$report = @{ timestampUtc=[DateTimeOffset]::UtcNow; scenario='Independent Tauri 2 / WebView2 main window with 6 fixture thumbnails, video preview closed; warm process'; osVersion=[Environment]::OSVersion.Version.ToString(); logicalProcessors=[Environment]::ProcessorCount; scope='One local 60-second sample, not cold-start/4K/leak or cross-machine benchmark'; samples=$samples; privateWorkingSetSamples=$privateWorkingSet; meanNormalizedCpuPercent=($samples.normalizedCpuPercent | Measure-Object -Average).Average }
 $output = Join-Path $root 'artifacts/performance'; New-Item -ItemType Directory -Path $output -Force | Out-Null
 $path = Join-Path $output "idle-$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')).json"
 $report | ConvertTo-Json -Depth 5 | Set-Content $path

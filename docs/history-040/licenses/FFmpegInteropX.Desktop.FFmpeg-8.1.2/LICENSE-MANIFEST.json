@@ -1,0 +1,55 @@
+{
+  "PackageId": "FFmpegInteropX.Desktop.FFmpeg",
+  "PackageVersion": "8.1.2",
+  "SourceCommit": "38b88335f99e76ed89ff3c93f877fdefce736c13",
+  "LicenseFiles": [
+    {
+      "File": "licenses/bzip2.txt",
+      "Bytes": 1943,
+      "Sha256": "ACE879711AAD0985482856336C66EB972C59B2B3268B4BA7CCA1FA162C52E931",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/dav1d.txt",
+      "Bytes": 1340,
+      "Sha256": "B19D87106BF153F6233927D95347B54E7BEC089FBFB49E3C36133B56E45B1571",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/ffmpeg.txt",
+      "Bytes": 27019,
+      "Sha256": "37828F96B745455C387A19946BC005B5E0B7C4CEF782BBD67E9DE5130D7D0BDC",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/iconv.txt",
+      "Bytes": 35821,
+      "Sha256": "0B383D5A63DA644F628D99C33976EA6487ED89AAA59F0B3257992DEAC1171E6B",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/liblzma.txt",
+      "Bytes": 27032,
+      "Sha256": "1E7E6BAE5A5BDE32F1AE5A7C37A082D1AB03CF89354F7F936AC40BE9E39A6531",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/libxml2.txt",
+      "Bytes": 1312,
+      "Sha256": "7B5C35A856959625FCA9BCEDB4F13258A37910A0822AEDF29166D3D5EA786951",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/openssl.txt",
+      "Bytes": 10352,
+      "Sha256": "ED72CE2B51EE58F117E5A021E2E04AF158857F40269FBC03491F0B2A99DBCC96",
+      "UnmodifiedPinnedNuGetCopy": true
+    },
+    {
+      "File": "licenses/zlib.txt",
+      "Bytes": 5302,
+      "Sha256": "2A0913C27E51A4BD3C7FB6AC3FD39584C9F4BF2449F69852F5BC71C03A181D85",
+      "UnmodifiedPinnedNuGetCopy": true
+    }
+  ]
+}

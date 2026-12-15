@@ -1,0 +1,112 @@
+{
+  "ObservedDate": "2026-10-11",
+  "RegisteredVisualStudioProduct": "Microsoft.VisualStudio.Product.BuildTools",
+  "RedistDirectoryVersion": "14.44.35112",
+  "CrtFileVersion": "14.44.35211.0",
+  "RuntimeLicenseDoesNotIndependentlyGrantRedistribution": true,
+  "ValidVisualStudioCommunityProfessionalEnterpriseLicenseVerified": false,
+  "CrtCopiedByThisTask": false,
+  "DistributionPolicy": "No automatic CRT copy/download/install. Optional FFmpeg fallback requires the official supported x64 runtime on the destination machine.",
+  "RedistributionListUrl": "https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution",
+  "AppLocalDeploymentUrl": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170",
+  "RuntimeLicensePage": "https://visualstudio.microsoft.com/license-terms/vs2022-cruntime/",
+  "BuildToolsLicensePage": "https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/",
+  "Documents": [
+    {
+      "File": "LICENSE.docx",
+      "SourceUrl": "https://visualstudio.microsoft.com/wp-content/uploads/2021/09/Visual-C-Runtime-2015-2022-License-1.docx",
+      "Sha256": "F1E3D56CEB2AD68AAE0711B910375009E651AC5530FA0760F0DEA6E81E54FAE1",
+      "PlainTextCompanion": "LICENSE.txt",
+      "PlainTextExtraction": "All word/document.xml paragraphs and w:t runs in document order; original DOCX retained unmodified."
+    },
+    {
+      "File": "Visual-Studio-2022-Build-Tools-LICENSE.docx",
+      "SourceUrl": "https://visualstudio.microsoft.com/wp-content/uploads/2024/03/Visual-Studio-2022-Diagnostic-Build-Tools-Agent-License_Update-March-2024_EN.docx",
+      "Sha256": "2F66B86A00E8D9833789897CE23D05A4A2DBEA370CF39C8C1098DBC17D0E7BDC",
+      "PlainTextCompanion": "Visual-Studio-2022-Build-Tools-LICENSE.txt",
+      "PlainTextExtraction": "All word/document.xml paragraphs and w:t runs in document order; original DOCX retained unmodified."
+    }
+  ],
+  "ObservedOfficialReleaseCrtFiles": [
+    {
+      "Name": "concrt140.dll",
+      "Bytes": 324208,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "2405355F0A58067B258F8DF33C327E3A3D716EAAC5A3A5AEBB757842D85BD376",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "msvcp140_1.dll",
+      "Bytes": 35952,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "BFAD5AEF4C63A669E3C140655CDFDF395B6C979B400A447BD5DCB65ED8826C3D",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "msvcp140_2.dll",
+      "Bytes": 280200,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "3EA06F0EE098B4823CB79599DF3780E7F23CCE52C19AAC31D2A0D47EFE33A5E9",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "msvcp140_atomic_wait.dll",
+      "Bytes": 50304,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "640B2AEFCED484D0368EEA5BDD06ADDD0658A3A70A49256E560D6923B404A479",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "msvcp140_codecvt_ids.dll",
+      "Bytes": 31872,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "F2069A52880EC885EE7F0511186100EB7FADA0411A2B4948FAFEA7735B878A18",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "msvcp140.dll",
+      "Bytes": 557728,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "0F885B509A685D2BBFA652FED26B5FB31D88FBDAB0A978C641D1C7B8AA460AA9",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "vccorlib140.dll",
+      "Bytes": 352384,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "19839407C3FDBC824E5BCE189BF68DDF8097F12EC28B757797FFA0415C144DDD",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "vcruntime140_1.dll",
+      "Bytes": 49792,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "1F2D41C4AA5DB0BC33EBF7B66D72943A817D7CE6CBE880502A9403823633093F",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "vcruntime140_threads.dll",
+      "Bytes": 38528,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "219915CF20822F34D5E7C1FDD4E21AE7F3396881096C51036225FB8F84B47AFA",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "Name": "vcruntime140.dll",
+      "Bytes": 124544,
+      "FileVersion": "14.44.35211.0",
+      "Sha256": "D5E4D9A3E835FA679450145D6A7D94E36573A509317111904D9B3712C30D9066",
+      "SignatureStatus": "Valid",
+      "Signer": "CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    }
+  ]
+}

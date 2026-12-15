@@ -1,3 +1,4 @@
+.agents/
 .tools/
 .wix/
 target/
@@ -13,3 +14,7 @@ artifacts/
 *.key
 *.pem
 *.dmp
+
+ui-ts/node_modules/
+ui-ts/dist/
+ui-ts/src-tauri/gen/

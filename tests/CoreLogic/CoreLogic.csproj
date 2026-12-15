@@ -4,22 +4,12 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+  <!-- WinUI-only checks remain as migration references. The active media/settings
+       and UI tests now live in src-tauri and ui-ts/tests respectively. -->
   <ItemGroup>
-    <Compile Include="../../src/PotPlayerNext/Services/LruCache.cs" Link="LruCache.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/ImageDecodeBudget.cs" Link="ImageDecodeBudget.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/ForwardKeyGesture.cs" Link="ForwardKeyGesture.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/PlaybackOptions.cs" Link="PlaybackOptions.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/PreviewGeometry.cs" Link="PreviewGeometry.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/LaunchRequest.cs" Link="LaunchRequest.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/SharedAsyncLoads.cs" Link="SharedAsyncLoads.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/LatestAsyncRequest.cs" Link="LatestAsyncRequest.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/PreviewSessionState.cs" Link="PreviewSessionState.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/PreviewKeyLatch.cs" Link="PreviewKeyLatch.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/MediaItem.cs" Link="MediaItem.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/MediaFilter.cs" Link="MediaFilter.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/SvgDimensions.cs" Link="SvgDimensions.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/ExpiringKeyCache.cs" Link="ExpiringKeyCache.cs" />
-    <Compile Include="../../src/PotPlayerNext/Services/ThumbnailCacheIdentity.cs" Link="ThumbnailCacheIdentity.cs" />
+    <Compile Include="../../native/preview-host/PreviewKeyLatch.cs" Link="PreviewKeyLatch.cs" />
+    <Compile Include="PreviewHostChecks.cs" />
   </ItemGroup>
 </Project>

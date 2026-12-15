@@ -1,8 +1,10 @@
-param([string]$OldMsi = 'artifacts/installer/PotPlayerNext-0.2.1-win-x64.msi', [string]$NewMsi = 'artifacts/installer/PotPlayerNext-0.2.2-win-x64.msi')
+param([string]$OldMsi = 'artifacts/installer/PotPlayerNext-0.4.0-win-x64.msi', [string]$NewMsi = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $root
-$old = [IO.Path]::GetFullPath((Join-Path $root $OldMsi)); $new = [IO.Path]::GetFullPath((Join-Path $root $NewMsi))
+if (!$NewMsi) { $NewMsi="artifacts/installer/PotPlayerNext-$(& "$PSScriptRoot/get-version.ps1")-win-x64.msi" }
+$old = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($OldMsi)) { $OldMsi } else { Join-Path $root $OldMsi }))
+$new = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($NewMsi)) { $NewMsi } else { Join-Path $root $NewMsi }))
 $evidence = Join-Path $root 'artifacts/upgrade-test'
 $target = [IO.Path]::GetFullPath((Join-Path $evidence 'installed-app'))
 if (!$target.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Upgrade test target must stay in workspace.' }
@@ -51,6 +53,7 @@ try {
     }
     if ((Defaults) -ne $before) { throw 'Upgrade changed user defaults.' }
     $dotnet = Join-Path $root '.tools/dotnet/dotnet.exe'
+    if (!(Test-Path $dotnet)) { $dotnet = (Get-Command dotnet -ErrorAction Stop).Source }
     & $dotnet run --project tests/ShellLaunch/ShellLaunch.csproj -c Release -- (Join-Path $target 'PotPlayerNext.exe')
     if ($LASTEXITCODE) { throw 'Upgraded player launch failed.' }
     @{passed=$true; timestampUtc=[DateTimeOffset]::UtcNow; fromVersion=$oldVersion; toVersion=$newVersion; oldProductRemoved=$true; customDirectoryPreserved=$true; defaultsUnchanged=$true; installExitCode=$install; upgradeExitCode=$upgrade; newMsiSha256=(Get-FileHash $new).Hash} | ConvertTo-Json | Set-Content (Join-Path $evidence 'results.json')

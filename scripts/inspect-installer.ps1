@@ -1,7 +1,8 @@
-param([string]$MsiPath = 'artifacts/installer/PotPlayerNext-0.2.6-win-x64.msi', [string]$ReportPath = 'docs/evidence/installer-background-026-static.json')
+param([string]$MsiPath = '', [string]$ReportPath = 'artifacts/ci-msi-inspection.json')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$msi = [IO.Path]::GetFullPath((Join-Path $root $MsiPath))
+if (!$MsiPath) { $MsiPath="artifacts/installer/PotPlayerNext-$(& "$PSScriptRoot/get-version.ps1")-win-x64.msi" }
+$msi = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($MsiPath)) { $MsiPath } else { Join-Path $root $MsiPath }))
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$installer,@($msi,0))
 function Rows([string]$table, [string[]]$columns) {
@@ -25,8 +26,18 @@ try {
     $sequence = @(Rows 'InstallExecuteSequence' @('Action','Condition','Sequence'))
     $components = @(Rows 'Component' @('Component','Attributes','Condition'))
     $files = @(Rows 'File' @('File','FileName','Version'))
-    foreach ($resource in @('SplashWindow.xbf','BrandLogo.xbf')) {
+    foreach ($resource in @('PotPlayerNext.exe','PreviewHost.exe','DEPENDENCIES.txt','LICENSE.txt','THIRD-PARTY-NOTICES.md')) {
         if (!($files | Where-Object { ($_.FileName -split '\|')[-1] -eq $resource })) { throw "Missing startup resource in MSI: $resource" }
+    }
+    $types=& "$PSScriptRoot/get-media-types.ps1"
+    $registered=@($registry | Where-Object Key -eq 'Software\PotPlayerNext\Capabilities\FileAssociations')
+    if ($registered.Count -ne ($types.image.Count+$types.video.Count)) {throw 'MSI association count mismatch.'}
+    foreach ($kind in 'image','video') {
+        $progId=if ($kind -eq 'image') {'PotPlayerNext.Image'} else {'PotPlayerNext.Video'}
+        foreach ($ext in $types.$kind) {
+            if (!($registered | Where-Object { $_.Name -eq $ext -and $_.Value -eq $progId })) {throw "Missing association: $ext"}
+        }
+        if (!($registry | Where-Object { $_.Key -eq "Software\Classes\$progId\shell\open\command" -and $_.Value -eq '"[#MainExe]" -- "%1"' })) {throw "Invalid shell command for $progId"}
     }
     $startup = @($registry | Where-Object Name -eq 'PotPlayerNextPreview')
     if ($startup.Count -ne 1 -or $startup[0].Root -ne '1' -or $startup[0].Value -ne '"[#MainExe]" --background') { throw 'Incorrect per-user startup registration.' }
@@ -44,7 +55,7 @@ try {
     if ($registry | Where-Object { $_.Key -match 'UserChoice' }) { throw 'Package must not write UserChoice.' }
     $normalize = $sequence | Where-Object { $_.Condition -match 'EXPLORERPREVIEWPREFERENCE' -and $_.Condition -match '#0' }
     if (!$normalize) { throw 'DWORD disabled preference must be normalized.' }
-    $result = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow.ToString('o'); msiSha256=(Get-FileHash $msi).Hash; scope='Read-only MSI database inspection, NOT install/upgrade/uninstall or Explorer acceptance.'; version=($properties | Where-Object Property -eq 'ProductVersion').Value; fileCount=$files.Count; startup=$startup; component=$component; actions=@($start,$stop); sequence=@($startSequence,$stopSequence); disabledPreference=$normalize; userChoiceWrites=0 }
+    $result = @{ passed=$true; timestampUtc=[DateTimeOffset]::UtcNow.ToString('o'); msiSha256=(Get-FileHash $msi).Hash; scope='Read-only MSI database inspection, NOT install/upgrade/uninstall or Explorer acceptance.'; version=($properties | Where-Object Property -eq 'ProductVersion').Value; fileCount=$files.Count; associationCount=$registered.Count; startup=$startup; component=$component; actions=@($start,$stop); sequence=@($startSequence,$stopSequence); disabledPreference=$normalize; userChoiceWrites=0 }
     $result | ConvertTo-Json -Depth 7 | Set-Content (Join-Path $root $ReportPath)
     Write-Output 'PASS: MSI offline background startup, maintenance sequencing, preference and no UserChoice writes.'
 } finally {

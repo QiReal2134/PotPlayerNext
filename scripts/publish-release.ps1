@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Repository, [string]$AssetDirectory = 'release-assets')
+﻿param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Repository, [string]$AssetDirectory = 'release-assets')
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$' -or $Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Invalid release identity.' }
 if (!(Get-Command gh -ErrorAction SilentlyContinue)) { throw 'GitHub CLI is required.' }
@@ -33,7 +33,7 @@ if ($LASTEXITCODE -eq 0) {
     & gh release upload $tag @assets --repo $Repository --clobber
     if ($LASTEXITCODE) { throw 'Draft release upload failed.' }
 } else {
-    & gh release create $tag @assets --repo $Repository --verify-tag --draft --title "PotPlayerNext $tag · qireal" --generate-notes --notes "Rust + WinUI 3 图片查看器 / 视频播放器。MSI 为当前用户安装；portable.zip 解压后运行。视频格式依赖 Windows 解码器。包含 GPL 源码与 SHA256。"
+    & gh release create $tag @assets --repo $Repository --verify-tag --draft --title "PotPlayerNext $tag · qireal" --generate-notes --notes "Rust + Tauri 2 / WebView2 图片查看器与视频播放器（后台助手使用 Windows 自带 .NET Framework 4.x）。MSI 为当前用户安装；portable.zip 解压后运行。扩展视频格式支持可选外部 FFmpeg（PPN_FFMPEG）。包含 GPL 源码与 SHA256。"
     if ($LASTEXITCODE) { throw 'Draft release creation/upload failed.' }
 }
 # Publish only after all uploads succeeded; a partial failure leaves a draft.

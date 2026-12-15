@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent
-$path = Join-Path $root 'src/PotPlayerNext/Assets/app.ico'
+$path = Join-Path $root 'ui-ts/src-tauri/icons/icon.ico'
+New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
 $images = @()
 foreach ($size in @(16,32,48,64,128,256)) {
     $bitmap = [Drawing.Bitmap]::new($size,$size)

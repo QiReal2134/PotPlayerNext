@@ -1,0 +1,13 @@
+{
+  "PackageId": "FFmpegInteropX.Desktop.Lib",
+  "PackageVersion": "2.1.0",
+  "SourceCommit": "841fc8e79346a235906f1dbd45be53034b2e2f52",
+  "License": "Apache-2.0",
+  "LicenseFile": "LICENSE.txt",
+  "LicenseSource": "https://raw.githubusercontent.com/ffmpeginteropx/FFmpegInteropX/841fc8e79346a235906f1dbd45be53034b2e2f52/LICENSE",
+  "GitBlobSha": "e06d2081865a766a8668acc12878f98b27fc9ea0",
+  "LicenseSha256": "CB5E8E7E5F4A3988E1063C142C60DC2DF75605F4C46515E776E3ACA6DF976E14",
+  "Bytes": 11325,
+  "Acquisition": "Unmodified bytes decoded from the pinned official GitHub source blob API. The NuGet package includes a license expression but no complete Apache license text.",
+  "SourceNoticeFileObserved": false
+}
