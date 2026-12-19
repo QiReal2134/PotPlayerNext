@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { embeddedClip, motionPhoto, validCompanion, type Clip, type Motion, type Source } from "./motion";
 import { DEFAULT_OPTIONS, type MediaItem, type PlaybackOptions, type ScanResult } from "./types";
 
 export function isTauriRuntime(): boolean {
@@ -97,7 +98,7 @@ export async function saveSettings(patch: Partial<PlaybackOptions>): Promise<Pla
 }
 
 export const openDefaultApps = () => invoke<void>("open_default_apps");
-export const getLaunch = () => invoke<{ path: string | null; quick: boolean }>("get_launch");
+export const getLaunch = () => invoke<{ path: string | null; quick: boolean; smokeMotion?: boolean }>("get_launch");
 export const reveal = () => invoke<void>("reveal");
 export const closeViewer = () => invoke<void>("close_viewer");
 
@@ -120,8 +121,43 @@ export async function decodeImage(path: string, thumbnail = false): Promise<stri
   return url;
 }
 
-export async function prepareVideo(path: string, id: number): Promise<string> {
-  return convertFileSrc(await invoke<string>("prepare_video", { path, id }));
+function source(item: MediaItem): Source {
+  return {
+    size: item.bytes,
+    async read(offset, length) {
+      if (item.file) return new Uint8Array(await item.file.slice(offset, offset + length).arrayBuffer());
+      const bytes = await invoke<ArrayBuffer | number[]>("read_motion_range", { path: item.path, offset, length });
+      return new Uint8Array(bytes);
+    },
+  };
+}
+
+async function detectMotion(item: MediaItem): Promise<Motion | null> {
+  const clip = await embeddedClip(source(item)).catch(() => null);
+  if (clip) return { clip };
+  const base = item.path.slice(0, item.path.lastIndexOf("."));
+  const candidates = item.companions ?? (isTauriRuntime()
+    ? await Promise.all([".mov", ".mp4"].map(ext => probeMediaFile(base + ext).catch(() => null)))
+    : []);
+  for (const companion of candidates) {
+    if (companion && await validCompanion(source(companion)).catch(() => false)) return { companion };
+  }
+  return null;
+}
+
+const motions = new WeakMap<MediaItem, Promise<Motion | null>>();
+export function findMotion(item: MediaItem): Promise<Motion | null> {
+  if (!motionPhoto.test(item.name)) return Promise.resolve(null);
+  let pending = motions.get(item);
+  if (!pending) {
+    pending = detectMotion(item);
+    motions.set(item, pending);
+  }
+  return pending;
+}
+
+export async function prepareVideo(path: string, id: number, clip?: Clip, transcode = false): Promise<string> {
+  return convertFileSrc(await invoke<string>("prepare_video", { path, id, clip, transcode }));
 }
 
 export function releaseVideo(id: number): void {

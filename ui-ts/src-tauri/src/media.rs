@@ -137,6 +137,8 @@ fn read_image(path: &Path) -> Result<DynamicImage, String> {
         .unwrap_or_default()
         .to_ascii_lowercase();
     match ext.as_str() {
+        #[cfg(windows)]
+        "heic" | "heif" | "avif" => return crate::wic::decode(path),
         "cur" | "ani" => return crate::portable::cursor(path),
         "pcx" => return crate::portable::pcx(path).map_err(|e| e.to_string()),
         _ => {}
@@ -222,8 +224,7 @@ impl Session {
     pub fn clear(&self) {
         let old = self.0.lock().ok().and_then(|mut state| state.take());
         if let Some(job) = old {
-            job.cancel.store(true, Ordering::Release);
-            std::thread::spawn(move || drop(job));
+            job.retire();
         }
     }
 }
@@ -232,6 +233,16 @@ struct Job {
     cancel: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
     file: Option<TempPath>,
+}
+impl Job {
+    fn retire(self) {
+        self.cancel.store(true, Ordering::Release);
+        // Completed jobs have no child left. Unlink their TempPath now, before
+        // the process can exit. Only cancelling a live converter may block.
+        if self.file.is_none() {
+            std::thread::spawn(move || drop(self));
+        }
+    }
 }
 impl Drop for Job {
     fn drop(&mut self) {
@@ -287,6 +298,7 @@ fn convert(
     path: &Path,
     cancel: &AtomicBool,
     child_slot: &Arc<Mutex<Option<Child>>>,
+    transcode_only: bool,
 ) -> Result<TempPath, String> {
     if potplayer_next_core::media_kind(path) != Some("video")
         || !std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
@@ -302,7 +314,7 @@ fn convert(
         .into_temp_path();
     let start = Instant::now();
     // Remux first for H.264/AAC FLV and MKV. Transcode only if copying is not possible.
-    for copy in [true, false] {
+    for copy in [true, false].into_iter().skip(usize::from(transcode_only)) {
         if cancel.load(Ordering::Acquire) {
             return Err("已取消".into());
         }
@@ -398,9 +410,14 @@ pub async fn prepare_video(
     app: tauri::AppHandle,
     path: String,
     id: u32,
+    clip: Option<crate::motion::Clip>,
+    transcode: Option<bool>,
     session: tauri::State<'_, Session>,
 ) -> Result<String, String> {
     let abs = std::path::absolute(&path).map_err(|e| e.to_string())?;
+    if !app.asset_protocol_scope().is_allowed(&abs) {
+        return Err("文件未在当前窗口打开".into());
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     let child = Arc::new(Mutex::new(None));
     let old = {
@@ -413,13 +430,25 @@ pub async fn prepare_video(
         })
     };
     if let Some(job) = old {
-        job.cancel.store(true, Ordering::Release);
-        std::thread::spawn(move || drop(job));
+        job.retire();
     }
-    let file = super::worker(move || convert(&abs, &cancel, &child)).await?;
+    let file = super::worker(move || {
+        let transcode = transcode.unwrap_or(false);
+        if let Some(clip) = clip {
+            let extracted = crate::motion::extract(&abs, clip, &cancel)?;
+            if !transcode {
+                return Ok(extracted);
+            }
+            return convert(&extracted, &cancel, &child, true);
+        }
+        convert(&abs, &cancel, &child, transcode)
+    })
+    .await?;
     let mut state = session.0.lock().map_err(|e| e.to_string())?;
     let job = state.as_mut().filter(|j| j.id == id).ok_or("已取消")?;
-    let _ = app.asset_protocol_scope().allow_file(&*file);
+    app.asset_protocol_scope()
+        .allow_file(&*file)
+        .map_err(|e| e.to_string())?;
     let path = file.to_string_lossy().into_owned();
     job.file = Some(file);
     Ok(path)
@@ -434,14 +463,28 @@ pub fn release_video(id: u32, session: tauri::State<'_, Session>) {
         }
     });
     if let Some(job) = old {
-        job.cancel.store(true, Ordering::Release);
-        std::thread::spawn(move || drop(job));
+        job.retire();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clearing_completed_session_removes_clip_before_returning() {
+        let file = tempfile::NamedTempFile::new().unwrap().into_temp_path();
+        let path = file.to_path_buf();
+        let session = Session(Mutex::new(Some(Job {
+            id: 1,
+            cancel: Arc::new(AtomicBool::new(false)),
+            child: Arc::new(Mutex::new(None)),
+            file: Some(file),
+        })));
+        assert!(path.exists());
+        session.clear();
+        assert!(!path.exists());
+    }
+
     #[test]
     fn portable_raster_roundtrip() {
         let root = tempfile::tempdir().unwrap();
@@ -514,6 +557,7 @@ mod tests {
             Path::new(&std::env::var("PPN_VIDEO_FIXTURE").unwrap()),
             &AtomicBool::new(false),
             &Arc::new(Mutex::new(None)),
+            false,
         )
         .unwrap();
         let bytes = std::fs::read(&file).unwrap();

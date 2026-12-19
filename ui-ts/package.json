@@ -1,11 +1,11 @@
 {
   "name": "potplayer-next-ui-ts",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --experimental-strip-types --test tests/logic.test.mjs",
+    "test": "node --experimental-strip-types --test tests/logic.test.mjs tests/motion.test.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

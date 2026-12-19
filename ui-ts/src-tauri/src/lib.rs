@@ -90,7 +90,10 @@ fn settings_path() -> PathBuf {
 
 mod launch;
 mod media;
+mod motion;
 mod portable;
+#[cfg(windows)]
+mod wic;
 use launch::{Launch, Request};
 pub use media::raster;
 use serde_json::Value;
@@ -222,8 +225,13 @@ fn open_default_apps() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_launch(request: tauri::State<'_, Request>) -> Request {
-    request.inner().clone()
+fn get_launch(request: tauri::State<'_, Request>) -> Value {
+    serde_json::json!({
+        "path": request.path,
+        "quick": request.quick,
+        "smokeMotion": std::env::var_os("PPN_SMOKE_MEDIA").is_some()
+            && std::env::var_os("PPN_SMOKE_MOTION").is_some()
+    })
 }
 
 #[tauri::command]
@@ -344,6 +352,7 @@ pub fn run() {
             reveal,
             close_viewer,
             media::decode_image,
+            motion::read_motion_range,
             media::prepare_video,
             media::release_video,
             launch::configure_preview

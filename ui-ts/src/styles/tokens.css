@@ -1,86 +1,64 @@
 :root {
-  /* Layer 1: Primitives (cool slate hue H=235, brand sky H=238) */
-  --slate-150: oklch(0.925 0.008 235);
-  --slate-850: oklch(0.235 0.012 235);
-
-  --sky-400: oklch(0.71 0.145 238);
-
-  /* Concentric radii */
-  --radius-pane: 12px;
-  --radius-control: 8px;
-  --radius-row: 6px;
-  --radius-thumb: 5px;
+  --radius-pane: 10px;
+  --radius-control: 5px;
+  --radius-row: 4px;
+  --radius-thumb: 3px;
   --radius-pill: 9999px;
 
   /* Typography */
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
-  --text-xs: 0.75rem; /* 12px */
-  --text-sm: 0.8125rem; /* 13px */
-  --text-base: 0.875rem; /* 14px */
-  --text-lg: 1.125rem; /* 18px */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --text-xs: 0.8125rem; /* 13px: sizes, durations, hints */
+  --text-sm: 0.875rem;  /* 14px: controls */
+  --text-base: 0.9375rem; /* 15px: filenames, settings */
+  --text-lg: 1.25rem; /* 20px: headings */
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-ui: 180ms;
 
-  /* Layer 2: Semantic Tokens (Light default) */
+  /* A single blue accent for actions, selection and keyboard focus. */
   color-scheme: light;
-  --canvas: #fdfdfd;
-  --sidebar: #f6f7f8;
-  --surface: var(--canvas);
-  --surface-raised: #ffffff;
-  --surface-hover: #eef0f2;
-  --surface-selected: #e5eef8;
-  --input-bg: #ffffff;
-  --badge-bg: oklch(0.2 0.015 235 / 0.07);
-  --thumb-bg: var(--slate-150);
-  --scrim: oklch(0.15 0.015 235 / 0.28);
-  --drawer-bg: oklch(0.99 0.003 235);
-  --shadow-drawer: 0 12px 32px -4px rgb(15 23 42 / 0.16), 0 4px 10px -2px rgb(15 23 42 / 0.08);
+  --canvas: #fdfdfe;
+  --sidebar: #f5f6f8;
+  --surface-raised: var(--canvas);
+  --surface-hover: #f0f2f5;
+  --surface-selected: #e2ecff;
+  --input-bg: var(--canvas);
+  --badge-bg: #f3f4f7;
+  --thumb-bg: #eef0f4;
+  --scrim: rgb(18 22 33 / 24%);
+  --drawer-bg: var(--canvas);
 
-  --ink: oklch(0.20 0.015 235);
-  --ink-secondary: oklch(0.42 0.015 235);
-  --ink-muted: #666d76;
+  --ink: #191c23;
+  --ink-secondary: #343b47;
+  --ink-muted: #525b69;
+  --border: #e7e9ee;
+  --border-strong: #c9cdd5;
 
-  --border: oklch(0.20 0.015 235 / 0.09);
-  --border-strong: oklch(0.20 0.015 235 / 0.16);
-
-  --accent: #176fc2;
-  --accent-hover: #115fa9;
-  --accent-border: oklch(0.56 0.165 238 / 0.65);
-  --accent-ink: #ffffff;
-
-  /* Neutral appearance when tint is disabled */
+  --accent: #2457db;
+  --accent-hover: #214dcc;
+  --accent-ink: #fdfdfe;
   --swatch: transparent;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #191b1e;
+  --canvas: #1b1c1f;
   --sidebar: #151619;
-  --surface: var(--canvas);
-  --surface-raised: var(--slate-850);
-  --surface-hover: oklch(0.27 0.014 235);
-  --surface-selected: oklch(0.265 0.038 238);
-  --input-bg: oklch(0.215 0.012 235);
-  --badge-bg: oklch(1 0 0 / 0.09);
-  --thumb-bg: oklch(0.175 0.010 235);
-  --scrim: oklch(0.08 0.01 235 / 0.46);
-  --drawer-bg: oklch(0.215 0.012 235);
-  --shadow-drawer: 0 16px 40px -6px rgb(0 0 0 / 0.55), 0 4px 12px -2px rgb(0 0 0 / 0.35);
-
-  --ink: oklch(0.95 0.005 235);
-  --ink-secondary: oklch(0.72 0.012 235);
-  --ink-muted: #a0a7af;
-
-  --border: oklch(1 0 0 / 0.085);
-  --border-strong: oklch(1 0 0 / 0.15);
-
-  --accent: var(--sky-400);
-  --accent-hover: oklch(0.76 0.14 238);
-  --accent-border: oklch(0.71 0.145 238 / 0.65);
-  --accent-ink: oklch(0.15 0.015 238);
+  --surface-hover: #25272b;
+  --surface-selected: #273c5e;
+  --badge-bg: #212327;
+  --thumb-bg: #101113;
+  --scrim: rgb(6 7 9 / 55%);
+  --drawer-bg: #1c1e22;
+  --ink: #f1f3f6;
+  --ink-secondary: #c1c5cd;
+  --ink-muted: #b0b7c4;
+  --border: #2d3036;
+  --border-strong: #50545e;
+  --accent: #9abaff;
+  --accent-hover: #a1bbff;
+  --accent-ink: #0c1936;
 }
 
 /* Tint the workspace, never the media. Preset identifiers match saved preferences. */
@@ -94,7 +72,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* A nonzero duration on * animates even virtual list padding for one frame. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

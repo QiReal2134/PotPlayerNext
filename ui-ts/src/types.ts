@@ -9,6 +9,9 @@ export interface MediaItem {
   bytes: number;
   /** Optional object URL when running in pure-browser fallback mode */
   objectUrl?: string;
+  file?: File;
+  /** Undefined for a standalone open; [] means no matching sibling in the library. */
+  companions?: MediaItem[];
 }
 
 export interface ScanResult {

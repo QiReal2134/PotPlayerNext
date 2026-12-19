@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 248" fill="none">
+  <!-- One shot, three instants. The same coast is exposed in different light. -->
+  <defs>
+    <pattern id="perfs" width="30" height="224" patternUnits="userSpaceOnUse">
+      <rect x="7" y="6" width="16" height="12" rx="2.5" fill="black"/>
+    </pattern>
+    <mask id="stock">
+      <rect width="1080" height="248" rx="5" fill="white"/>
+      <rect width="1080" height="248" fill="url(#perfs)"/>
+    </mask>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#344586"/><stop offset=".44" stop-color="#b286ac"/><stop offset=".62" stop-color="#efada3"/><stop offset=".63" stop-color="#b090b1"/><stop offset="1" stop-color="#3f5d8e"/>
+    </linearGradient>
+    <linearGradient id="dawn" x2="0" y2="1">
+      <stop stop-color="#76aace"/><stop offset=".28" stop-color="#ddd2b9"/><stop offset=".52" stop-color="#ffbd78"/><stop offset=".62" stop-color="#ffdf9e"/><stop offset=".63" stop-color="#ffd697"/><stop offset=".76" stop-color="#70acc3"/><stop offset="1" stop-color="#27567a"/>
+    </linearGradient>
+    <linearGradient id="day" x2="0" y2="1">
+      <stop stop-color="#3985b5"/><stop offset=".6" stop-color="#d3efec"/><stop offset=".63" stop-color="#99d6d8"/><stop offset="1" stop-color="#1c7284"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="348" height="196" rx="3"/></clipPath>
+    <path id="pine" d="M0 0l-2 10 1-1-3 7 2-1-4 8 4-2-6 10 5-2-7 10 6-2-8 11 11-3v7h2v-7l11 3-8-11 6 2-7-10 5 2-6-10 4 2-4-8 2 1-3-7 1 1Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 19) scale(.64)"/>
+      <use href="#pine" transform="translate(8 8) scale(.8)"/>
+      <use href="#pine" x="18"/>
+      <use href="#pine" transform="translate(25 15) scale(.69)"/>
+      <use href="#pine" transform="translate(33 22) scale(.6)"/>
+      <use href="#pine" transform="translate(41 5) scale(.9)"/>
+    </g>
+    <g id="coast">
+      <path d="M-3 64l28 3 13-2 14 3 33-3 25 1 41-6 21 2 22-2-23 5-31 2-15 3H-3ZM198 39l19-3 15 1 11-3 22 1 12-3 22 1 52-7v6l-49 4-30-1-8 3-29 1-8 2Z" fill="#fff3cf" opacity=".5"/>
+      <path d="M-1 110 62 81l23 11 36-11 21 2 19-7 26 13 13-5 17 8 21 4 17-7 21 6 24-15 21 4 30-7v49H-1Z" fill="var(--far)"/>
+      <path d="M-1 87 27 69l11 2 16-13 10-2 8-7 8 2L102 26l10 11 5 2 17 22 5-1 19 15 13 6 13 14 22 10 17 14H-1Z" fill="var(--ridge)"/>
+      <path d="m31 75 23-17 10-2 8-7 8 2L102 26l10 11 5 2 17 22 5-1 19 15 13 6 13 14-24-13-24-13-2 4-20-17 10 14-15-11-9-16-9 13-7 3-18 17 8-15-10 7 2-8-9 8-3-3Z" fill="var(--snow)"/>
+      <path d="m102 26-2 17-9 13-7 3-18 17 8-15 4-4 6-2 6-11Zm-30 23-8 11-15 12-18 3 23-17 10-2Z" fill="var(--ice)"/>
+      <path d="m0 60 14 3 14 10 14-1 17 12 20 5 11 7 11-5 5 3 21 2 24 12 39 10 20 6H0Z" fill="var(--middle)"/>
+      <path d="m349 66-25 12-12 1-17 11-9 1-18 8-19 3-11 6-23 3-30 11h164Z" fill="var(--ridge)"/>
+      <path d="m349 83-26 4-16 12-19 5-17 8-28 7-10 3h116Z" fill="var(--middle)"/>
+      <path d="M0 83q28 4 47 16t33 6l19 5 17 2 22 8 16 4H0Zm349 18-12-1-19 8-28 4-16 7-22 4h97Z" fill="var(--near)"/>
+      <g fill="var(--near)">
+        <use href="#grove" transform="translate(6 69) scale(.55)"/>
+        <use href="#grove" transform="translate(31 80) scale(.43)"/>
+        <use href="#grove" transform="translate(52 91) scale(.32)"/>
+        <use href="#grove" transform="translate(70 94) scale(.3)"/>
+        <use href="#grove" transform="translate(84 101) scale(.22)"/>
+        <use href="#grove" transform="translate(99 103) scale(.21)"/>
+        <use href="#grove" transform="translate(115 110) scale(.18)"/>
+        <use href="#grove" transform="translate(277 109) scale(.2)"/>
+        <use href="#grove" transform="translate(291 98) scale(.34)"/>
+        <use href="#grove" transform="translate(305 92) scale(.4)"/>
+        <use href="#grove" transform="translate(325 77) scale(.58)"/>
+      </g>
+      <path fill="var(--near)" opacity=".44" d="M0 125h146l-30 4 6 2-36 3 12 3-35 1-42 11H0Zm350-1h-94l28 3-12 2 44 4-19 3 53 3Z"/>
+      <path d="M7 132h65m37 2h39m-88 7h63m24-12h44m62 6h54m-215 16h37m-1 11h57m-110-5h29m100 20h71m-17-29h36m-51 8h52m-134-10h24m-71 28h43" stroke="var(--glint)" stroke-width="1.3" opacity=".72"/>
+    </g>
+    <g id="shore" fill="var(--land)">
+      <path d="M0 135l14 7 7-2 19 11 14 1 9 5 23 3 11 7 21 6 6 4 14-1 25 8 18 2 19 12H0Zm348 9-18 8-10-1-18 6-14 11-11 1-4 5-18 1-14 6-22 1-21 7-26 3-6 5h182Z"/>
+      <use href="#grove" transform="translate(-19 71) scale(1.6)"/>
+      <use href="#grove" transform="translate(16 108) scale(1.1)"/>
+      <use href="#grove" transform="translate(57 137) scale(.62)"/>
+      <use href="#grove" transform="translate(84 152) scale(.43)"/>
+      <use href="#grove" transform="translate(109 165) scale(.31)"/>
+      <use href="#grove" transform="translate(270 148) scale(.54)"/>
+      <use href="#grove" transform="translate(285 134) scale(.72)"/>
+      <use href="#grove" transform="translate(309 106) scale(1.12)"/>
+      <use href="#grove" transform="translate(324 62) scale(1.97)"/>
+    </g>
+    <g id="boat">
+      <path d="M-13 0h27l-5 4H-8Z" fill="#192e4a"/>
+      <path d="M1-2v-29L-10-2Z" fill="#fff6dc"/>
+      <path d="M3-2v-21l8 21Z" fill="#ffae66"/>
+      <path d="M-8 6H8L1 8l5 2H-6l7 2-4 4Z" fill="#fff6dc" opacity=".48"/>
+    </g>
+    <path id="gull" d="M0 0q4-1 7 3 2-5 8-6" stroke="#243956" stroke-linecap="round" stroke-width="1.65"/>
+  </defs>
+  <style>@media (prefers-color-scheme: dark) { .stock { fill: #344153; } }</style>
+  <rect class="stock" width="1080" height="248" mask="url(#stock)" fill="#182332"/>
+  <g transform="translate(6 26)" clip-path="url(#frame)" style="--far:#ba819a;--ridge:#666096;--snow:#f2c7c9;--ice:#9691b2;--middle:#3e5081;--near:#2e3a6a;--land:#1a2347;--glint:#b4aacb">
+    <rect width="348" height="196" fill="url(#night)"/>
+    <path d="M223 16a16 16 0 1 0 18 21 18 18 0 0 1-18-21" fill="#fff0ce"/>
+    <path d="M89 15h1m85 28h1m39 13h1m81-36h1M140 31h1m-92-6h1m213-13h1m29 41h1" stroke="#f4e2cd" stroke-linecap="round" stroke-width="2"/>
+    <use href="#coast"/><use href="#boat" x="134" y="152"/><use href="#shore"/>
+  </g>
+  <g transform="translate(366 26)" clip-path="url(#frame)" style="--far:#ce8272;--ridge:#62658b;--snow:#ffe4c3;--ice:#ce9e99;--middle:#3a5474;--near:#203e5c;--land:#12283e;--glint:#ffe5bf">
+    <rect width="348" height="196" fill="url(#dawn)"/>
+    <circle cx="221" cy="84" r="27" fill="#fff5cf"/>
+    <use href="#coast"/>
+    <path fill="#fff4c7" d="M198 123h49l-11 2h-39l20 2-11 2h35l-23 2 20 2h-41l26 2-16 2h23l-10 2 16 1h-34l24 3-18 1 20 2-10 1 6 3h-14l12 3 8 2h-19l7 2-14 2h27l-13 2-5 3h13l-9 2Z"/>
+    <use href="#gull" x="195" y="39"/><use href="#gull" transform="translate(214 46) scale(.7)"/><use href="#gull" transform="translate(179 51) scale(.6)"/>
+    <use href="#boat" x="173" y="151"/><use href="#shore"/>
+  </g>
+  <g transform="translate(726 26)" clip-path="url(#frame)" style="--far:#80a7b1;--ridge:#537796;--snow:#f6f9ed;--ice:#abc7d8;--middle:#3b697d;--near:#205162;--land:#143344;--glint:#c0e2dc">
+    <rect width="348" height="196" fill="url(#day)"/>
+    <circle cx="251" cy="36" r="18" fill="#fff7dc"/>
+    <use href="#coast"/><use href="#gull" x="150" y="42"/><use href="#gull" transform="translate(167 51) scale(.68)"/>
+    <use href="#boat" x="213" y="150"/><use href="#shore"/>
+  </g>
+</svg>

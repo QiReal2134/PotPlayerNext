@@ -1,33 +1,35 @@
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent
 $path = Join-Path $root 'ui-ts/src-tauri/icons/icon.ico'
 New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
+# The SVG is the source of truth. Its path data also parses as WPF Geometry.
+# Render at 4x the largest size, then downsample for crisp small shell icons.
+Add-Type -AssemblyName PresentationCore, WindowsBase
+[xml]$svg = Get-Content -Raw (Join-Path $root 'ui-ts/public/icon.svg')
+$scene = [Windows.Media.DrawingVisual]::new()
+$dc = $scene.RenderOpen()
+try {
+    $dc.PushTransform([Windows.Media.ScaleTransform]::new(4,4))
+    foreach ($shape in $svg.svg.path) {
+        # Only solid geometry: keep the transparent cut between the two halves.
+        $fill = [Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString($shape.fill))
+        $dc.DrawGeometry($fill,$null,[Windows.Media.Geometry]::Parse($shape.d))
+    }
+    $dc.Pop()
+} finally { $dc.Close() }
+$raster = [Windows.Media.Imaging.RenderTargetBitmap]::new(1024,1024,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+$raster.Render($scene)
 $images = @()
-foreach ($size in @(16,32,48,64,128,256)) {
-    $bitmap = [Drawing.Bitmap]::new($size,$size)
-    $graphics = [Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $graphics.ScaleTransform($size / 256.0, $size / 256.0)
-    $sky = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#42B8F4'))
-    $graphics.FillEllipse($sky,4,4,248,248)
-    $brush = [Drawing.SolidBrush]::new([Drawing.Color]::White)
-    $play = [Drawing.Drawing2D.GraphicsPath]::new()
-    # Cubic equivalents of the SVG/XAML quadratic corner curves.
-    $play.AddBezier(75,61,75,56.33333,77.33333,55.33333,82,58)
-    $play.AddLine(82,58,192,122)
-    $play.AddBezier(192,122,198,126,198,130,192,134)
-    $play.AddLine(192,134,82,198)
-    $play.AddBezier(82,198,77.33333,200.66667,75,199.66667,75,195)
-    $play.CloseFigure(); $graphics.FillPath($brush,$play)
-    $points = [Drawing.PointF[]]@(
-        [Drawing.PointF]::new(167,166),[Drawing.PointF]::new(173,166),[Drawing.PointF]::new(184,182),
-        [Drawing.PointF]::new(184,166),[Drawing.PointF]::new(190,166),[Drawing.PointF]::new(190,191),
-        [Drawing.PointF]::new(184,191),[Drawing.PointF]::new(173,175),[Drawing.PointF]::new(173,191),[Drawing.PointF]::new(167,191))
-    $graphics.FillPolygon($brush,$points)
-    $stream = [IO.MemoryStream]::new(); $bitmap.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
-    $images += @{Size=$size; Bytes=$stream.ToArray()}
-    $stream.Dispose(); $brush.Dispose(); $sky.Dispose(); $play.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+foreach ($size in @(16,20,24,32,40,48,64,96,128,256)) {
+    $scale = [Windows.Media.ScaleTransform]::new($size / 1024, $size / 1024)
+    $frame = [Windows.Media.Imaging.TransformedBitmap]::new($raster,$scale)
+    $encoder = [Windows.Media.Imaging.PngBitmapEncoder]::new()
+    $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($frame))
+    $png = [IO.MemoryStream]::new()
+    try {
+        $encoder.Save($png)
+        $images += @{Size=$size; Bytes=$png.ToArray()}
+    } finally { $png.Dispose() }
 }
 $stream = [IO.File]::Open($path,[IO.FileMode]::Create)
 $writer = [IO.BinaryWriter]::new($stream)

@@ -2,7 +2,7 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
-  getLaunch, reveal, closeViewer, decodeImageData,
+  getLaunch, reveal, closeViewer, decodeImageData, findMotion,
   isTauriRuntime,
   loadSettings,
   mediaUrl,
@@ -16,6 +16,9 @@ import {
 import formats from "../../formats/media-formats.json";
 import { effectiveStyle, itemIndex, SettingsQueue, windowRange } from "./logic";
 import { fmtTime, PreviewController } from "./preview";
+import { indexCompanions, motionPhoto } from "./motion";
+import { liveMark } from "./live";
+import { Inspector } from "./inspector";
 import {
   DEFAULT_OPTIONS,
   THEME_PRESETS,
@@ -25,12 +28,7 @@ import {
   type UiStyle,
 } from "./types";
 
-const LOGO_SVG = `
-<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-  <circle cx="12" cy="12" r="11" fill="#289DF0" />
-  <polygon points="9.4,7.6 16.6,12 9.4,16.4" fill="#FFFFFF" />
-  <text x="16.2" y="20.2" fill="#FFFFFF" font-size="7.5" font-weight="700" font-family="Segoe UI, sans-serif">N</text>
-</svg>`;
+const LOGO_SVG = '<img class="brand-icon" src="/icon.svg" width="24" height="24" alt="" />';
 
 // One stroke weight for navigation, toolbar and playback controls.
 const icons = {
@@ -42,41 +40,23 @@ const icons = {
   video: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>',
   settings: '<path d="m10 2.8 4 0 .6 2.3 2 .9 2.1-1.1 2.1 3.5-1.8 1.8v3.6l1.8 1.8-2.1 3.5-2.1-1.1-2 .9-.6 2.3h-4l-.6-2.3-2-.9-2.1 1.1-2.1-3.5L5 13.8v-3.6L3.2 8.4l2.1-3.5L7.4 6l2-.9z"/><circle cx="12" cy="12" r="3.3"/>',
   path: '<path d="m8 7 5 5-5 5M15 17h5M4 7v10"/>',
+  standard: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M6 8h3m-3 4h3m-3 4h3"/>',
+  expand: '<path d="M8 4H4v4m12-4h4v4m0 8v4h-4M8 20H4v-4"/>',
   workbench: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M12 9h6m-6 5h6"/>',
   compact: '<path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
 };
 function icon(name: keyof typeof icons, size = 18): string {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 }
-
-// The photo and play frame are a single, non-interactive media glyph.
-const MEDIA_MARK = `
-<svg class="media-mark" viewBox="0 0 144 104" aria-hidden="true">
-  <defs>
-    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#77bbec"/><stop offset="1" stop-color="#e4f4fc"/></linearGradient>
-    <linearGradient id="water" x2=".8" y2="1"><stop stop-color="#3699dc"/><stop offset="1" stop-color="#1866b1"/></linearGradient>
-    <clipPath id="photo"><rect x="18" y="28" width="84" height="60" rx="8"/></clipPath>
-  </defs>
-  <g transform="rotate(10 89 46)">
-    <rect x="48" y="14" width="84" height="62" rx="10" fill="#304863" stroke="var(--surface)" stroke-width="4"/>
-    <path d="M106 28q0-2 2-1l14 8q2 1.5 0 3l-14 8q-2 1-2-1Z" fill="#fafcff"/>
-  </g>
-  <g transform="rotate(-9 60 58)">
-    <rect x="16" y="26" width="88" height="64" rx="10" fill="var(--surface)" stroke="var(--surface)" stroke-width="4"/>
-    <g clip-path="url(#photo)">
-      <rect x="18" y="28" width="84" height="60" fill="url(#sky)"/>
-      <circle cx="43" cy="46" r="7.5" fill="#fff5d5"/>
-      <path d="M18 70 36 57q4-3 8 0l12 8 20-19q4-4 8 0l18 15v29H18Z" fill="#579dce"/>
-      <path d="M18 56q16 2 32 13t52 4v17H18Z" fill="#b5e0f6"/>
-      <path d="M18 83q21-2 46-15t38-10v31H18Z" fill="url(#water)"/>
-    </g>
-  </g>
-</svg>`;
 
 const categories = { all: "全部媒体", image: "图片", video: "视频" } as const;
 const layouts = { standard: "标准列表", workbench: "工作台", compact: "紧凑列表", cinema: "影院网格" } as const;
+
+function layoutIcon(style: keyof typeof layouts): string {
+  return icon(style === "cinema" ? "all" : style, 19);
+}
 
 const IMAGE_EXTS = new Set([...formats.images, ...formats.platformImages]);
 const VIDEO_EXTS = new Set(formats.videos);
@@ -106,6 +86,8 @@ class PotPlayerApp {
   private currentCols = 1;
   private searchTimer?: number;
   private readonly thumbQueue = new Map<HTMLImageElement, () => Promise<void>>();
+  private readonly motionQueue = new Map<HTMLElement, MediaItem>();
+  private probing = 0;
   private readonly thumbCache = new Map<string, { url: string; dims: string }>();
   private readonly thumbInFlight = new Map<string, Promise<{ url: string; dims: string }>>();
   private listGen = 0;
@@ -131,6 +113,8 @@ class PotPlayerApp {
   }, { rootMargin: "120px" });
 
   private preview!: PreviewController;
+  private inspector!: Inspector;
+  private readonly wide = window.matchMedia("(min-width: 900px)");
   private browserFolderInput!: HTMLInputElement;
   private browserFileInput!: HTMLInputElement;
 
@@ -171,7 +155,8 @@ class PotPlayerApp {
           this.paneEl.classList.remove("drag-over");
         } else if (event.payload.type === "drop") {
           this.paneEl.classList.remove("drag-over");
-          const first = event.payload.paths[0];
+          const paths = event.payload.paths;
+          const first = paths.find(path => motionPhoto.test(path)) ?? paths[0];
           if (first) {
             const wasStandalone = this.standalone;
             this.standalone = false;
@@ -207,6 +192,7 @@ class PotPlayerApp {
     this.applyAppearance();
 
     const initial = launchRes.status === "fulfilled" ? launchRes.value : { path: null, quick: false };
+    this.preview.smokeMotion = "smokeMotion" in initial && initial.smokeMotion === true;
     if (initial.path && !this.request) {
       if (!initial.quick) this.renderAll();
       await this.openPath(initial.path, initial.quick, true);
@@ -233,7 +219,15 @@ class PotPlayerApp {
         </aside>
         <main class="main">
           <header class="header">
-            <div class="brand home-only">${LOGO_SVG} PotPlayerNext</div>
+            <div class="home-only brand">${LOGO_SVG} PotPlayerNext</div>
+            <div class="home-only home-actions">
+              <button class="btn btn-primary" data-open="file" title="打开文件 (Ctrl+O)" aria-keyshortcuts="Control+O">
+                ${icon("file", 19)}打开文件<kbd>Ctrl+O</kbd>
+              </button>
+              <button class="btn" data-open="folder" title="打开文件夹 (Ctrl+Shift+O)" aria-keyshortcuts="Control+Shift+O">
+                ${icon("folder", 19)}打开文件夹<kbd>Ctrl+Shift+O</kbd>
+              </button>
+            </div>
             <h1 class="library-only" id="header-title"></h1>
             <div class="header-actions">
               <div class="inline-open library-only">
@@ -247,10 +241,14 @@ class PotPlayerApp {
                   ${Object.entries(layouts).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
                 </select>
               </label>
-              <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置" aria-expanded="false" aria-controls="settings-drawer">${icon("settings", 20)}</button>
+              <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置" aria-expanded="false" aria-controls="settings-drawer">${icon("settings", 20)}<span class="home-only">设置</span></button>
             </div>
           </header>
           <div class="toolbar library-only">
+            <div class="filter-tabs" role="group" aria-label="媒体分类">
+              ${(Object.keys(categories) as FilterKind[]).map(k => `
+                <button type="button" data-kind="${k}">${k === "all" ? "全部" : categories[k]}</button>`).join("")}
+            </div>
             <select class="filter-select" id="filter-select" aria-label="媒体分类">
               ${Object.entries(categories).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
             </select>
@@ -269,11 +267,20 @@ class PotPlayerApp {
             <button type="button" id="notice-close" aria-label="关闭提示">×</button>
           </div>
 
-          <section class="pane" id="media-pane" tabindex="0" aria-label="媒体列表"></section>
+          <div class="workspace">
+            <section class="pane" id="media-pane" tabindex="0" aria-label="媒体列表"></section>
+            <aside class="inspector" aria-label="所选媒体预览" hidden>
+              <button class="inspect-stage" title="打开所选文件"></button>
+              <div class="inspect-caption">
+                <span class="row-name"></span>
+                <button class="btn">${icon("expand", 17)}打开</button>
+              </div>
+            </aside>
+          </div>
 
           <footer class="footer library-only">
             <span class="tabular" id="footer-status" role="status"></span>
-            <span class="footer-hints">空格预览　双击打开</span>
+            <span class="footer-hints">空格预览　　L 播放实况　　双击打开</span>
           </footer>
         </main>
       </div>
@@ -287,14 +294,15 @@ class PotPlayerApp {
         <div class="drawer-group">
           <div class="section-label">播放控制</div>
           <div class="setting-row">
-            <span>快进 / 后退　<strong class="tabular" id="val-seek">1.5</strong> 秒</span>
+            <span>快进 / 后退</span>
             <div class="stepper">
               <button type="button" class="btn" id="seek-minus" aria-label="减少步长">−</button>
+              <span class="tabular"><span id="val-seek" aria-live="polite">1.5</span> 秒</span>
               <button type="button" class="btn" id="seek-plus" aria-label="增加步长">+</button>
             </div>
           </div>
           <div class="setting-row">
-            <span>长按 → 或 D 使用 2 倍速</span>
+            <span>长按 → 或 D 以 2 倍速播放</span>
             <button type="button" class="switch" role="switch" aria-label="长按使用 2 倍速" id="sw-hold" aria-checked="true"></button>
           </div>
           <div class="setting-row">
@@ -308,12 +316,11 @@ class PotPlayerApp {
         <div class="drawer-group">
           <div class="section-label">布局与外观</div>
           <div class="chip-grid" id="style-chips">
-            <button type="button" class="chip" data-style="standard">标准列表</button>
-            <button type="button" class="chip" data-style="workbench">工作台</button>
-            <button type="button" class="chip" data-style="compact">紧凑列表</button>
-            <button type="button" class="chip" data-style="cinema">影院网格</button>
+            ${(Object.keys(layouts) as (keyof typeof layouts)[]).map(style =>
+              `<button type="button" class="chip" data-style="${style}">${layoutIcon(style)}${layouts[style]}</button>`
+            ).join("")}
           </div>
-          <div class="setting-row" style="margin-top:4px">
+          <div class="setting-row">
             <span>界面色调</span>
             <button type="button" class="switch" role="switch" aria-label="界面色调" id="sw-tex" aria-checked="true"></button>
           </div>
@@ -324,7 +331,7 @@ class PotPlayerApp {
           </div>
         </div>
 
-        <div class="setting-row" ${isTauriRuntime() ? "" : "hidden"}>
+        <div class="setting-row integration" ${isTauriRuntime() ? "" : "hidden"}>
           <span>资源管理器空格预览（登录启动）</span>
           <button type="button" class="switch" role="switch" aria-label="资源管理器空格预览" id="sw-explorer"></button>
         </div>
@@ -342,11 +349,14 @@ class PotPlayerApp {
 
     this.browserFileInput = document.createElement("input");
     this.browserFileInput.type = "file";
-    this.browserFileInput.accept = "image/*,video/*";
+    this.browserFileInput.multiple = true;
+    this.browserFileInput.accept = "image/*,video/*,.heic,.heif,.avif,.mov";
     this.browserFileInput.style.display = "none";
     document.body.appendChild(this.browserFileInput);
 
     this.paneEl = this.root.querySelector<HTMLElement>("#media-pane")!;
+    this.inspector = new Inspector(this.root.querySelector<HTMLElement>(".inspector")!, item => this.openPreview(item, false));
+    this.wide.addEventListener("change", () => this.updateInspector());
     this.shellEl = this.root.querySelector<HTMLElement>("#shell")!;
     this.footerStatusEl = this.root.querySelector<HTMLElement>("#footer-status")!;
     this.noticeBarEl = this.root.querySelector<HTMLElement>("#notice-bar")!;
@@ -478,7 +488,7 @@ class PotPlayerApp {
     });
 
     q("#style-chips").addEventListener("click", (e) => {
-      const style = (e.target as HTMLElement).dataset.style;
+      const style = (e.target as Element).closest<HTMLElement>("[data-style]")?.dataset.style;
       if (style) this.changeLayout(style);
     });
 
@@ -608,13 +618,14 @@ class PotPlayerApp {
         name: f.name,
         kind,
         bytes: f.size,
+        file: f,
         objectUrl: URL.createObjectURL(f),
       });
     }
     items.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
     for (const item of this.allItems) if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
     this.resetFilters();
-    this.currentFolder = list[0].webkitRelativePath.split("/")[0] || "本地选择";
+    this.currentFolder = list[0].webkitRelativePath.split("/")[0] || "所选媒体";
     this.setItems(items);
     this.truncated = false;
     this.notice = items.length === 0 ? "所选文件中未找到受支持的图片或视频。" : null;
@@ -624,13 +635,17 @@ class PotPlayerApp {
     this.paneEl.scrollTop = 0;
     this.focusPane();
     if (openFirst && this.filtered[0]) {
-      this.openPreview(this.filtered[0], false);
+      const first = this.filtered[0];
+      const photo = first.kind === "video"
+        ? this.filtered.find(item => item.companions?.includes(first)) : undefined;
+      this.openPreview(photo ?? first, false);
     }
   }
 
   private setItems(items: MediaItem[]): void {
     this.listGen++;
     this.clearThumbCache();
+    indexCompanions(items);
     this.allItems = items;
     const len = items.length;
     const lowers = new Array<string>(len);
@@ -781,10 +796,16 @@ class PotPlayerApp {
     else this.preview.open([item], 0, quick);
   }
 
+  private updateInspector(): void {
+    const visible = this.wide.matches && effectiveStyle(this.options) === "standard";
+    this.inspector.show(visible && this.selectedIndex !== null ? this.filtered[this.selectedIndex] : undefined);
+  }
+
   private selectItem(index: number, scroll = true): void {
     if (!this.filtered[index]) return;
     const pane = this.paneEl;
     this.selectedIndex = index;
+    this.updateInspector();
     if (!pane.querySelector(`[data-idx="${index}"]`)) this.refreshWindow?.(index);
     const previous = pane.querySelector(".selected");
     previous?.classList.remove("selected");
@@ -835,7 +856,7 @@ class PotPlayerApp {
     const view = this.root.querySelector<HTMLSelectElement>("#btn-style")!;
     view.value = style;
     view.title = `切换视图：${layouts[style]}`;
-    this.root.querySelector("#view-icon")!.innerHTML = icon(style === "cinema" ? "all" : style === "standard" ? "compact" : style);
+    this.root.querySelector("#view-icon")!.innerHTML = layoutIcon(style);
   }
 
   private renderNotice(): void {
@@ -844,8 +865,10 @@ class PotPlayerApp {
   }
 
   private renderList(): void {
+    this.updateInspector();
     this.refreshWindow = undefined;
     this.thumbQueue.clear();
+    this.motionQueue.clear();
     this.thumbnails.disconnect();
     const pane = this.root.querySelector<HTMLElement>("#media-pane")!;
     for (const video of pane.querySelectorAll("video")) {
@@ -858,16 +881,24 @@ class PotPlayerApp {
     if (this.selectedIndex !== null) pane.setAttribute("aria-activedescendant", "media-" + this.selectedIndex);
     else pane.removeAttribute("aria-activedescendant");
     if (this.filtered.length === 0) {
-      const home = !this.currentFolder;
+      if (!this.currentFolder) {
+        pane.innerHTML = `
+          <button class="empty-state drop-target" data-open="file" aria-label="打开文件，也可以拖入照片、视频或文件夹">
+            <img class="film" src="/film.svg" alt="" draggable="false" />
+            <span class="drop-prompt">将照片、视频或文件夹拖到这里</span>
+            <span class="drop-release">松开即可打开</span>
+          </button>`;
+        return;
+      }
       const filtered = this.searchQuery || this.filterKind !== "all";
       pane.innerHTML = `
         <div class="empty-state">
-          ${home ? MEDIA_MARK : icon(filtered ? "search" : "folder", 36)}
-          <h2>${home ? "拖入图片、视频或文件夹" : filtered ? "没有匹配的文件" : "此文件夹中没有图片或视频"}</h2>
+          ${icon(filtered ? "search" : "folder", 32)}
+          <h2>${filtered ? "没有匹配的文件" : "此文件夹中没有图片或视频"}</h2>
           <div class="empty-actions">
             ${filtered ? '<button class="btn" id="reset-filter">清除筛选</button>' : `
-              <button class="btn btn-primary" data-open="folder" title="打开文件夹 (Ctrl+Shift+O)">${icon("folder")}打开文件夹</button>
-              <button class="btn" data-open="file" title="打开文件 (Ctrl+O)">${icon("file", 17)}打开文件</button>`}
+              <button class="btn btn-primary" data-open="file">${icon("file", 17)}打开文件</button>
+              <button class="btn" data-open="folder">${icon("folder", 17)}打开文件夹</button>`}
           </div>
         </div>`;
       pane.querySelector("#reset-filter")?.addEventListener("click", () => {
@@ -891,7 +922,8 @@ class PotPlayerApp {
       const cols = cinema ? Math.max(1, Math.floor((width + 6) / 181)) : 1;
       this.currentCols = cols;
       const card = (width - (cols - 1) * 6) / cols;
-      const row = cinema ? Math.ceil((card - 12) * 10 / 16) + 78 : style === "compact" ? 46 : 68;
+      // Include each layout's grid gap in the virtual scroll stride.
+      const row = cinema ? Math.ceil((card - 12) * 10 / 16) + 78 : style === "compact" ? 46 : 76;
       const target = index === undefined ? pane.scrollTop : Math.max(0,
         Math.floor(index / cols) * row - Math.floor((pane.clientHeight - row) / 2));
       const range = windowRange(this.filtered.length, cols, row, pane.clientHeight, target);
@@ -904,6 +936,7 @@ class PotPlayerApp {
           const i = Number(child.dataset.idx);
           if (i >= from && i < to) retained.set(i, child);
           else {
+            this.motionQueue.delete(child);
             const image = child.querySelector("img");
             if (image) this.thumbQueue.delete(image);
             const video = child.querySelector("video");
@@ -983,6 +1016,25 @@ class PotPlayerApp {
     }
   }
 
+  private pumpMotion(): void {
+    for (const [el, item] of this.motionQueue) {
+      if (this.probing >= 3) break;
+      this.motionQueue.delete(el);
+      if (!el.isConnected) continue;
+      this.probing++;
+      void findMotion(item).then(motion => {
+        if (!motion || !el.isConnected) return;
+        const badge = document.createElement("span");
+        badge.className = "live-badge";
+        badge.setAttribute("role", "img");
+        badge.setAttribute("aria-label", "实况");
+        badge.innerHTML = liveMark + "<span>实况</span>";
+        badge.title = "打开后按 L 播放实况";
+        el.querySelector(".media-label")!.append(badge);
+      }).finally(() => { this.probing--; this.pumpMotion(); });
+    }
+  }
+
   private mediaEntry(i: number, isCinema: boolean): HTMLElement {
     const item = this.filtered[i];
     const sizeStr = formatBytes(item.bytes);
@@ -1004,7 +1056,7 @@ class PotPlayerApp {
       el.innerHTML = `
         <div class="grid-thumb">${thumbHtml}</div>
         <div class="grid-caption">
-          <div class="row-name" title="${escapeAttr(item.name)}">${escapeHtml(item.name)}</div>
+          <div class="media-label"><span class="row-name" title="${escapeAttr(item.name)}">${escapeHtml(item.name)}</span></div>
           <div class="grid-meta tabular"><span class="dimensions"></span><span>${sizeStr}</span></div>
         </div>
       `;
@@ -1013,11 +1065,10 @@ class PotPlayerApp {
       el.innerHTML = `
         <div class="row-thumb">${thumbHtml}</div>
         <div class="row-info">
-          <div class="row-name" title="${escapeAttr(item.name)}">${escapeHtml(item.name)}</div>
-          <div class="dimensions tabular"></div>
-        </div>
-        <div class="row-meta">
-          <span class="row-size tabular">${sizeStr}</span>
+          <div class="media-label"><span class="row-name" title="${escapeAttr(item.name)}">${escapeHtml(item.name)}</span></div>
+          <div class="row-meta tabular">
+            <span class="dimensions"></span><span class="row-size">${sizeStr}</span>
+          </div>
         </div>
       `;
     }
@@ -1035,6 +1086,10 @@ class PotPlayerApp {
       this.thumbnails.observe(video);
     }
     const image = el.querySelector("img");
+    if (image && motionPhoto.test(item.name)) {
+      this.motionQueue.set(el, item);
+      queueMicrotask(() => this.pumpMotion());
+    }
     if (image && isTauriRuntime()) this.queueImage(image, item, dimensions);
     else if (image) { image.loading = "lazy"; image.src = mediaUrl(item); }
     if (!isTauriRuntime() || /\.svg$/i.test(item.path)) image?.addEventListener("load", () => {

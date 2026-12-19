@@ -1,4 +1,4 @@
-﻿param([string]$Executable='artifacts/tauri-app/PotPlayerNext.exe',[string[]]$ExtraMedia=@(),[hashtable]$Dimensions=@{})
+﻿param([string]$Executable='artifacts/tauri-app/PotPlayerNext.exe',[string[]]$ExtraMedia=@(),[hashtable]$Dimensions=@{},[string[]]$MotionMedia=@(),[string[]]$ExpectFallback=@())
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $exe=(Resolve-Path $(if ([IO.Path]::IsPathRooted($Executable)) { $Executable } else { Join-Path $root $Executable })).Path
@@ -12,18 +12,24 @@ try { $bmp.Save($png,[Drawing.Imaging.ImageFormat]::Png) } finally {$bmp.Dispose
 $qoi=Join-Path $dir '中文 %1 & 图.qoi'
 [IO.File]::WriteAllBytes($qoi,[byte[]](113,111,105,102,0,0,0,2,0,0,0,1,3,0,254,255,0,0,192,0,0,0,0,0,0,0,1))
 $runs=@()
-foreach ($file in @($png,$qoi)+$ExtraMedia) {
+$motionPaths = @($MotionMedia | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+$fallbackPaths = @($ExpectFallback | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+foreach ($file in @($png,$qoi)+$ExtraMedia+$motionPaths) {
     $path=(Resolve-Path -LiteralPath $file).Path
     foreach ($quick in @($false,$true)) {
         $info=[Diagnostics.ProcessStartInfo]::new($exe)
         $info.UseShellExecute=$false
         $info.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
+        $motion = $path -in $motionPaths
+        if ($motion) { $info.Environment['PPN_SMOKE_MOTION']='1' }
+        else { [void]$info.Environment.Remove('PPN_SMOKE_MOTION') }
         $info.Environment['PPN_SMOKE_MEDIA']=if($path -eq $png){'32x16'}elseif($path -eq $qoi){'2x1'}elseif ($Dimensions.ContainsKey($path)) {$Dimensions[$path]}else{'any'}
         $info.Environment['WEBVIEW2_USER_DATA_FOLDER']=Join-Path $dir 'webview'
         $info.Environment['LOCALAPPDATA']=$dir
         $info.Environment['TEMP']=$dir
         $info.Environment['TMP']=$dir
-        if ($path -eq $qoi -or $path.EndsWith('.flv', [StringComparison]::OrdinalIgnoreCase)) { $info.Environment['PPN_SMOKE_FALLBACK']='1' }
+        $requireFallback = $path -in $fallbackPaths -or $path -eq $qoi -or $path.EndsWith('.flv', [StringComparison]::OrdinalIgnoreCase)
+        if ($requireFallback) { $info.Environment['PPN_SMOKE_FALLBACK']='1' }
         else { [void]$info.Environment.Remove('PPN_SMOKE_FALLBACK') }
         $escapedPath = $path.Replace('"', '\"')
         if ($escapedPath.EndsWith('\')) { $escapedPath += '\' }
@@ -35,9 +41,10 @@ foreach ($file in @($png,$qoi)+$ExtraMedia) {
                 throw "Timed out waiting for decoded media: $path"
             }
             if ($p.ExitCode -ne 42) { throw "Expected matching decoded frame (42), got $($p.ExitCode) for $path quick=$quick" }
-            $runs+=@{file=[IO.Path]::GetFileName($path);quick=$quick;sha256=(Get-FileHash -LiteralPath $path).Hash;exit=$p.ExitCode}
-            Write-Host "PASS: decoded $path quick=$quick"
+            if (Get-ChildItem -LiteralPath $dir -Filter 'ppn-*.mp4' -File) { throw "Temporary video left behind: $path quick=$quick" }
+            $runs+=@{file=[IO.Path]::GetFileName($path);quick=$quick;motion=$motion;requireFallback=$requireFallback;sha256=(Get-FileHash -LiteralPath $path).Hash;exit=$p.ExitCode}
+            Write-Host "PASS: decoded $path quick=$quick motion=$motion"
         } finally { $p.Dispose() }
     }
 }
-@{exeSha256=(Get-FileHash $exe).Hash;runs=$runs;scope='Hidden Tauri WebView load/loadeddata, dimensions and command-line mode; not OS associations or physical keys.'}|ConvertTo-Json -Depth 5|Set-Content "$base/results.json"
+@{exeSha256=(Get-FileHash $exe).Hash;runs=$runs;scope='Hidden Tauri WebView: dimensions and launch mode, motion requires playback to ended with currentTime > 0. No OS associations or physical keys.'}|ConvertTo-Json -Depth 5|Set-Content "$base/results.json"

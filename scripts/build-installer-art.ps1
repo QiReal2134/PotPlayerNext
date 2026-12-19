@@ -35,19 +35,18 @@ try {
         $g.Clear([Drawing.Color]::White)
         try {
             if ($kind -eq 'dialog') {
-                $brush = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0,0,164,312),[Drawing.ColorTranslator]::FromHtml('#102b44'),[Drawing.ColorTranslator]::FromHtml('#087f88'),[single]70)
-                $g.FillRectangle($brush,0,0,164,312); $brush.Dispose()
-                $pen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(25,255,255,255),1)
-                foreach ($r in @(100,160,220)) { $g.DrawEllipse($pen,82-$r/2,100-$r/2,$r,$r) }; $pen.Dispose()
-                $g.DrawImage($iconBmp,[Drawing.Rectangle]::new(42,58,80,80))
-                $font = [Drawing.Font]::new('Segoe UI',12,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
-                $g.DrawString('PotPlayerNext',$font,[Drawing.Brushes]::White,24,159); $font.Dispose()
-                $font = [Drawing.Font]::new('Segoe UI',10,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
-                $g.DrawString("IMAGES + VIDEO`nTAURI + RUST",$font,[Drawing.Brushes]::White,25,190)
-                $g.DrawString('OPEN SOURCE / GPL-3.0',$font,[Drawing.Brushes]::White,17,280); $font.Dispose()
+                $brush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#F4F6FA'))
+                try { $g.FillRectangle($brush,0,0,164,312) } finally { $brush.Dispose() }
+                $g.DrawImage($iconBmp,[Drawing.Rectangle]::new(55,110,58,58))
+                $font = [Drawing.Font]::new('Segoe UI',14,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
+                try {
+                    $name = 'PotPlayerNext'
+                    $left = (164 - $g.MeasureString($name,$font).Width) / 2
+                    $g.DrawString($name,$font,[Drawing.Brushes]::Black,[single]$left,[single]178)
+                } finally { $font.Dispose() }
             } else {
-                $g.DrawImage($iconBmp,[Drawing.Rectangle]::new(442,9,40,40))
-                $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#dce9ed'),1)
+                $g.DrawImage($iconBmp,[Drawing.Rectangle]::new(444,12,34,34))
+                $pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#E4E6EB'),1)
                 $g.DrawLine($pen,0,57,493,57); $pen.Dispose()
             }
             $bmp.Save((Join-Path $output "$kind.bmp"),[Drawing.Imaging.ImageFormat]::Bmp)

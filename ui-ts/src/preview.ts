@@ -1,5 +1,6 @@
 import { mediaUrl, reportFrame, isTauriRuntime, decodeImage, prepareVideo, releaseVideo } from "./bridge";
 import type { MediaItem, PlaybackOptions } from "./types";
+import { LivePlayer, nextJob } from "./live";
 
 const paths = {
   prev: "M15 5l-7 7 7 7",
@@ -59,7 +60,8 @@ export class PreviewController {
   private index = -1;
   private media: HTMLVideoElement | HTMLImageElement | null = null;
   private quick = false;
-  private generation = 0;
+  private readonly live = new LivePlayer();
+  public smokeMotion = false;
   private decoded?: string;
   private conversion?: number;
   private muted = false;
@@ -114,6 +116,7 @@ export class PreviewController {
           <input class="viewer-volume" type="range" min="0" max="100" value="100" aria-label="音量"/>
         </div>
       </div>`;
+    this.root.appendChild(this.live.bar);
     container.appendChild(this.root);
     this.stage = this.get(".preview-stage");
     this.zoomEl = this.get(".viewer-scale");
@@ -164,11 +167,11 @@ export class PreviewController {
     media.className = "preview-media";
     media.draggable = false;
     this.controls.hidden = item.kind !== "video" || (this.quick && !this.options.showPreviewControls);
-    const id = ++this.generation;
+    const id = nextJob();
     let retried = false;
     const fail = (message: string) => {
       if (this.media !== media) return;
-      reportFrame(item.path, 0, 0, this.quick, retried);
+      if (!this.smokeMotion) reportFrame(item.path, 0, 0, this.quick, retried);
       media.hidden = this.controls.hidden = true;
       this.status.textContent = message;
       this.status.hidden = false;
@@ -228,10 +231,11 @@ export class PreviewController {
       if (media !== this.media) return;
       const [width, height] = media instanceof HTMLVideoElement
         ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
-      reportFrame(item.path, width, height, this.quick, retried);
+      if (!this.smokeMotion) reportFrame(item.path, width, height, this.quick, retried);
       this.preloadAdjacent(index);
     }, { once: true });
     this.stage.replaceChildren(media);
+    if (media instanceof HTMLImageElement) void this.live.attach(media, item, this.quick, this.smokeMotion);
     media.src = mediaUrl(item);
     this.setZoom(1);
     this.wake();
@@ -256,6 +260,7 @@ export class PreviewController {
   }
 
   private release(): void {
+    this.live.release();
     this.endHold();
     this.stopDrag();
     this.clearPreloaders();
@@ -317,6 +322,8 @@ export class PreviewController {
       if (e.detail > 0) this.root.focus({ preventScroll: true });
       this.wake();
       switch (btn?.dataset.act) {
+        case "live": this.live.toggle(); break;
+        case "live-sound": this.live.toggleMute(); break;
         case "close": this.close(); break;
         case "prev": this.show(this.index - 1); break;
         case "next": this.show(this.index + 1); break;
@@ -425,11 +432,12 @@ export class PreviewController {
     }
     if (e.repeat) return;
     switch (key) {
-      case " ": if (this.quick) this.close(); else this.togglePlay(); break;
+      case " ": if (this.quick) this.close(); else if (this.video) this.togglePlay(); else this.live.toggle(); break;
+      case "l": this.live.toggle(); break;
       case "r": this.setZoom(1); break;
       case "1": this.toggleActualSize(); break;
       case "f": this.toggleFullscreen(); break;
-      case "m": if (this.video) this.toggleMute(); break;
+      case "m": if (this.video) this.toggleMute(); else this.live.toggleMute(); break;
       case "c": if (this.video && this.status.hidden) this.controls.hidden = !this.controls.hidden; break;
       case "arrowleft": case "a": this.seekBy(-this.options.seekSeconds); break;
       case "arrowright": case "d":
@@ -579,6 +587,7 @@ export class PreviewController {
     this.panY = clamp(this.panY, -maxY, maxY);
     this.stage.classList.toggle("can-pan", maxX > 0 || maxY > 0);
     this.media.style.transform = `translate3d(${this.panX}px,${this.panY}px,0) scale(${this.zoom})`;
+    this.live.sync();
   }
 
   private panLimits(): { maxX: number; maxY: number } {

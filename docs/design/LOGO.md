@@ -1,7 +1,14 @@
 # PotPlayerNext · qireal
 
-用户选定的参考：approved-logo-reference.png。实现采用天蓝圆盘、白色播放三角形、右下标白色 N；不使用图片背景或栅格文字。SVG / ICO / WinUI Path 保持相同 256 单位几何。
+应用图标用一道透明斜切将播放三角分为两片，表达从照片切换到短片。仅用一种蓝色 `#3165F4`，不加底板、渐变、描边或投影。旧版 WinUI 的 `approved-logo-reference.png` 只作历史留档。
 
-主界面冷启动开屏：圆盘轻缩放淡入 → 三角形淡入展开 → 下标 N 轻移淡入，850ms 后打开主窗口；显示 qireal 署名。使用原生 WinUI Storyboard，只动画 Opacity / RenderTransform，不引入 GIF、视频解码或额外动画依赖。系统关闭动画时跳过。
+唯一矢量源为 [ui-ts/public/icon.svg](../../ui-ts/public/icon.svg)，画布为 256 × 256。首页、侧栏和浏览器标签直接引用该文件。脚本只读取带纯色 `fill` 的顶层 `path`；修改时请保留可由 WPF Geometry 解析的路径，避免位图、滤镜、字体和分组变换。
 
-文件直开、Space 快捷预览、--background、--stop-background 不进入开屏路径；预览仍保持无文字的纯媒体窗口。开屏跟随系统深浅色，使用现有 DesktopAcrylicBackdrop。
+在 Windows 的 PowerShell 7 中从仓库根目录运行：
+
+```powershell
+./scripts/build-icon.ps1
+./scripts/build-installer-art.ps1
+```
+
+第一步使用 WPF 超采样生成 `ui-ts/src-tauri/icons/icon.ico`，内含 16、20、24、32、40、48、64、96、128、256 像素的透明 PNG。第二步从最大图层生成安装器横幅和对话框位图；构建 MSI 时也会自动执行。修改 SVG 后应同步提交 ICO，并重新构建桌面应用。

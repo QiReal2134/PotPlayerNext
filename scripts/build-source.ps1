@@ -11,7 +11,7 @@ $archivePath = Join-Path $output "PotPlayerNext-$Version-source.zip"
 $stream = [IO.File]::Open($archivePath, [IO.FileMode]::Create, [IO.FileAccess]::Write)
 $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
 try {
-    foreach ($source in @('native','ui-ts/src','ui-ts/tests','ui-ts/index.html','ui-ts/package.json','ui-ts/package-lock.json','ui-ts/tsconfig.json','ui-ts/vite.config.ts','ui-ts/src-tauri/src','ui-ts/src-tauri/examples','ui-ts/src-tauri/icons','ui-ts/src-tauri/capabilities','ui-ts/src-tauri/Cargo.lock','ui-ts/src-tauri/Cargo.toml','ui-ts/src-tauri/build.rs','ui-ts/src-tauri/tauri.conf.json','formats','scripts','installer','tests','docs','.github','.gitignore','.gitattributes','Cargo.toml','Cargo.lock','LICENSE','README.md','THIRD-PARTY-NOTICES.md')) {
+    foreach ($source in @('native','ui-ts/src','ui-ts/public','ui-ts/tests','ui-ts/index.html','ui-ts/package.json','ui-ts/package-lock.json','ui-ts/tsconfig.json','ui-ts/vite.config.ts','ui-ts/src-tauri/src','ui-ts/src-tauri/examples','ui-ts/src-tauri/icons','ui-ts/src-tauri/capabilities','ui-ts/src-tauri/Cargo.lock','ui-ts/src-tauri/Cargo.toml','ui-ts/src-tauri/build.rs','ui-ts/src-tauri/tauri.conf.json','formats','scripts','installer','tests','docs','.github','.gitignore','.gitattributes','Cargo.toml','Cargo.lock','LICENSE','README.md','THIRD-PARTY-NOTICES.md')) {
         $path = Join-Path $root $source
         $files = if (Test-Path $path -PathType Container) { Get-ChildItem $path -File -Recurse } else { Get-Item $path }
         foreach ($file in $files) {
@@ -23,7 +23,7 @@ try {
 } finally { $archive.Dispose() }
 $check=[IO.Compression.ZipFile]::OpenRead($archivePath)
 try {
-    foreach ($required in 'ui-ts/src/main.ts','ui-ts/src-tauri/src/lib.rs','ui-ts/src-tauri/Cargo.lock','ui-ts/package-lock.json','native/preview-host/Program.cs','formats/media-formats.json') {
+    foreach ($required in 'ui-ts/src/main.ts','ui-ts/public/icon.svg','ui-ts/src/motion.ts','ui-ts/src-tauri/src/motion.rs','ui-ts/src-tauri/src/lib.rs','ui-ts/src-tauri/Cargo.lock','ui-ts/package-lock.json','native/preview-host/Program.cs','formats/media-formats.json') {
         if (!$check.GetEntry($required)) {throw "Source archive missing $required"}
     }
     if ($check.Entries.FullName -match '(^|/)(target|node_modules|dist|bin|obj)/') {throw 'Source contains generated output.'}
