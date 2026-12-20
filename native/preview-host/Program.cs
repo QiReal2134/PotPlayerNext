@@ -87,50 +87,30 @@ internal static class Program
                 var pending = viewer;
                 viewer = null;
                 viewerPid = 0;
-                bool closed = false;
-                try { closed = pending.HasExited || pending.CloseMainWindow(); }
-                catch (InvalidOperationException) { closed = true; }
-                catch (Win32Exception) { closed = true; }
-                if (!closed)
+                void FinishClose()
                 {
-                    // The initial WebView may not have shown its window yet.
-                    if (synchronous)
+                    try
                     {
-                        try
+                        // CloseMainWindow only posts WM_CLOSE. A just-started preview
+                        // may not have an HWND yet, or may accept the post but hang.
+                        const int timeoutMs = 2500;
+                        var timer = Stopwatch.StartNew();
+                        while (!pending.HasExited && timer.ElapsedMilliseconds < timeoutMs)
                         {
-                            bool gracefullyClosed = false;
-                            for (int i = 0; i < 20 && !pending.HasExited; ++i)
-                            {
-                                pending.Refresh();
-                                if (pending.CloseMainWindow()) { gracefullyClosed = true; break; }
-                                Thread.Sleep(100);
-                            }
-                            if (!gracefullyClosed && !pending.HasExited) pending.Kill();
+                            pending.Refresh();
+                            if (pending.CloseMainWindow()) break;
+                            if (pending.WaitForExit(50)) return;
                         }
-                        catch (InvalidOperationException) { }
-                        catch (Win32Exception) { }
-                        finally { pending.Dispose(); }
+                        int remaining = Math.Max(0, timeoutMs - (int)timer.ElapsedMilliseconds);
+                        if (!pending.WaitForExit(remaining)) pending.Kill();
                     }
-                    else
-                    {
-                        ThreadPool.QueueUserWorkItem(_ => {
-                            try {
-                                bool gracefullyClosed = false;
-                                for (int i = 0; i < 50 && !pending.HasExited; ++i)
-                                {
-                                    pending.Refresh();
-                                    if (pending.CloseMainWindow()) { gracefullyClosed = true; break; }
-                                    Thread.Sleep(100);
-                                }
-                                if (!gracefullyClosed && !pending.HasExited) pending.Kill();
-                            }
-                            catch (InvalidOperationException) { }
-                            catch (Win32Exception) { }
-                            finally { pending.Dispose(); }
-                        });
-                    }
+                    catch (InvalidOperationException) { }
+                    catch (Win32Exception e) { Trace.WriteLine(e.Message); }
+                    finally { pending.Dispose(); }
                 }
-                else pending.Dispose();
+                // Keep cleanup alive even if the dispatcher stops during dismissal.
+                if (synchronous) FinishClose();
+                else new Thread(FinishClose) { Name = "Close preview" }.Start();
             }
             static string QuoteArg(string value)
             {

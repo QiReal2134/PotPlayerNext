@@ -125,12 +125,7 @@ public sealed class ExplorerSpacePreview : IDisposable
         finally { Release(browser); }
     }
 
-    private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".jpe", ".jfif", ".jif", ".png", ".bmp", ".dib", ".gif", ".tif", ".tiff", ".ico", ".cur", ".ani", ".svg", ".jxr", ".wdp", ".hdp", ".tga", ".pbm", ".pgm", ".ppm", ".pnm", ".pam", ".qoi", ".pcx", ".jps", ".pns",
-        ".webp", ".heic", ".heif", ".heics", ".avif", ".avifs", ".dds", ".jxl", ".jp2", ".j2k", ".jpx", ".jpf", ".psd", ".mpo", ".arw", ".cr2", ".cr3", ".dng", ".erf", ".nef", ".nrw", ".orf", ".pef", ".raf", ".raw", ".rw2", ".rwl", ".srw", ".sr2", ".srf",
-        ".mp4", ".mp4v", ".m4v", ".mkv", ".mk3d", ".mov", ".qt", ".avi", ".divx", ".wmv", ".asf", ".webm", ".flv", ".f4v", ".ogv", ".ogm", ".rm", ".rmvb", ".mpeg", ".mpg", ".mpe", ".m1v", ".m2v", ".mpv", ".ts", ".m2t", ".mts", ".m2ts", ".m2p", ".tp", ".trp", ".3gp", ".3gpp", ".3g2", ".3gp2", ".vob", ".vro", ".mxf", ".dv", ".amv", ".nsv", ".evo", ".mod", ".tod", ".wtv", ".ivf", ".y4m", ".mjpg", ".mjpeg", ".fli", ".flc", ".h264", ".264", ".h265", ".265", ".hevc", ".obu"
-    };
+    private static readonly HashSet<string> SupportedExtensions = new(MediaFormats.Extensions, StringComparer.OrdinalIgnoreCase);
 
     private static bool IsSupportedMediaFile(string? path)
     {

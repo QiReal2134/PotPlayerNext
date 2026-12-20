@@ -16,5 +16,13 @@ $refs = @('mscorlib','System','System.Core','Microsoft.CSharp','System.Windows.F
     ForEach-Object { '/reference:' + (Join-Path $framework "$_.dll") }
 $files = Get-ChildItem (Join-Path $PSScriptRoot '../native/preview-host/*.cs') | ForEach-Object FullName
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-& $dotnet $compiler /nologo /noconfig /nostdlib /nullable:enable /langversion:latest /target:winexe /platform:x64 /deterministic /optimize+ @refs "/out:$Destination/PreviewHost.exe" @files
-if ($LASTEXITCODE) { throw 'Preview host compilation failed.' }
+$manifest = Get-Content -LiteralPath (Join-Path $root 'formats/media-formats.json') -Raw | ConvertFrom-Json
+$extensions = @($manifest.images) + @($manifest.platformImages) + @($manifest.videos) + @($manifest.audios)
+if ($extensions -cnotmatch '^\.[a-z0-9]+(?:-[a-z0-9]+)*$') { throw 'Invalid media extension' }
+$generated = [IO.Path]::GetTempFileName()
+try {
+    $values = '"' + ($extensions -join '", "') + '"'
+    [IO.File]::WriteAllText($generated, "internal static class MediaFormats { internal static readonly string[] Extensions = { $values }; }")
+    & $dotnet $compiler /nologo /noconfig /nostdlib /nullable:enable /langversion:latest /target:winexe /platform:x64 /deterministic /optimize+ @refs "/out:$Destination/PreviewHost.exe" @files $generated
+    if ($LASTEXITCODE) { throw 'Preview host compilation failed.' }
+} finally { Remove-Item -LiteralPath $generated -Force }

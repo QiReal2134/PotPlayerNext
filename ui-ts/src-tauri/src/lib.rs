@@ -114,7 +114,9 @@ async fn scan_directory(app: tauri::AppHandle, folder: String) -> Result<ScanRes
     let dir_for_scan = dir.clone();
     let res = worker(move || Ok(scan_folder(&dir_for_scan))).await?;
     if res.error.is_none() {
-        let _ = app.asset_protocol_scope().allow_directory(&dir, false);
+        app.asset_protocol_scope()
+            .allow_directory(&dir, false)
+            .map_err(|e| e.to_string())?;
     }
     Ok(res)
 }
@@ -137,7 +139,9 @@ async fn probe_media_file(
     })
     .await?;
     if let Some(item) = &result {
-        let _ = app.asset_protocol_scope().allow_file(Path::new(&item.path));
+        app.asset_protocol_scope()
+            .allow_file(Path::new(&item.path))
+            .map_err(|e| e.to_string())?;
     }
     Ok(result)
 }
@@ -246,7 +250,27 @@ fn reveal(window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn close_viewer(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.close().map_err(|e| e.to_string())
+    window.destroy().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_preview_mode(
+    window: tauri::WebviewWindow,
+    request: tauri::State<'_, Request>,
+    enabled: bool,
+) -> Result<(), String> {
+    // A command-line --preview window is configured before the WebView starts.
+    // The command is only needed for Space previews opened inside the main window.
+    if request.quick {
+        return Ok(());
+    }
+    window
+        .set_decorations(!enabled)
+        .map_err(|e| e.to_string())?;
+    window
+        .set_always_on_top(enabled)
+        .map_err(|e| e.to_string())?;
+    window.set_skip_taskbar(enabled).map_err(|e| e.to_string())
 }
 
 // Test-only completion signal: the parent checks this distinct exit code.
@@ -256,8 +280,8 @@ fn media_ready(
     app: tauri::AppHandle,
     request: tauri::State<'_, Request>,
     path: String,
-    width: u32,
-    height: u32,
+    dimensions: [u32; 2],
+    audio_time: Option<f64>,
     quick: bool,
     fallback: bool,
 ) {
@@ -265,11 +289,16 @@ fn media_ready(
         return;
     };
     let Some(input) = &request.path else { return };
+    let [width, height] = dimensions;
+    let decoded = if potplayer_next_core::media_kind(Path::new(&path)) == Some("audio") {
+        audio_time.is_some_and(|t| t.is_finite() && t > 0.0)
+            && matches!(expect.as_str(), "audio" | "any")
+    } else {
+        width > 0 && height > 0 && (expect == "any" || expect == format!("{width}x{height}"))
+    };
     let matches = std::path::absolute(input).is_ok_and(|p| p == Path::new(&path))
         && quick == request.quick
-        && width > 0
-        && height > 0
-        && (expect == "any" || expect == format!("{width}x{height}"))
+        && decoded
         && (std::env::var_os("PPN_SMOKE_FALLBACK").is_none() || fallback);
     app.state::<media::Session>().clear();
     app.exit(if matches { 42 } else { 43 });
@@ -310,6 +339,35 @@ pub fn run() {
     };
     let quick = request.quick;
     let initial_path = request.path.clone();
+    // The WebView smoke suite checks its own decoding/IPC path. Native windows
+    // are exercised separately by test-rune-preview.ps1.
+    #[cfg(windows)]
+    if quick
+        && std::env::var_os("PPN_SMOKE_MEDIA").is_none()
+        && let Some(path) = &initial_path
+        && let Some(image) = media::quick_image(Path::new(path))
+    {
+        let (w, h) = image.dimensions();
+        match potplayer_next_rune_preview::run(potplayer_next_rune_preview::Picture::from_rgba(
+            w,
+            h,
+            image.into_raw(),
+        )) {
+            Ok(()) => return,
+            Err(error) => eprintln!("Rune preview unavailable: {error}"),
+        }
+    }
+    #[cfg(windows)]
+    if quick
+        && std::env::var_os("PPN_SMOKE_MEDIA").is_none()
+        && let Some(path) = &initial_path
+        && let Some(image) = media::quick_rune_image(Path::new(path))
+    {
+        match potplayer_next_rune_preview::run(image) {
+            Ok(()) => return,
+            Err(error) => eprintln!("Rune preview unavailable: {error}"),
+        }
+    }
     std::thread::spawn(media::cleanup_stale_temps);
     tauri::Builder::default()
         .manage(request)
@@ -320,9 +378,13 @@ pub fn run() {
                 && let Ok(meta) = fs::symlink_metadata(&abs)
             {
                 if meta.is_dir() {
-                    let _ = app.asset_protocol_scope().allow_directory(&abs, false);
+                    app.asset_protocol_scope()
+                        .allow_directory(&abs, false)
+                        .map_err(|e| std::io::Error::other(e.to_string()))?;
                 } else if meta.is_file() && potplayer_next_core::media_kind(&abs).is_some() {
-                    let _ = app.asset_protocol_scope().allow_file(&abs);
+                    app.asset_protocol_scope()
+                        .allow_file(&abs)
+                        .map_err(|e| std::io::Error::other(e.to_string()))?;
                 }
             }
             if quick {
@@ -351,6 +413,7 @@ pub fn run() {
             media_ready,
             reveal,
             close_viewer,
+            set_preview_mode,
             media::decode_image,
             motion::read_motion_range,
             media::prepare_video,

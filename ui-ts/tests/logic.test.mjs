@@ -3,6 +3,37 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { effectiveStyle, itemIndex, SettingsQueue, windowRange } from "../src/logic.ts";
 import { DEFAULT_OPTIONS } from "../src/types.ts";
+import { mediaAccept, mediaKind } from "../src/formats.ts";
+import formats from "../../formats/media-formats.json" with { type: "json" };
+
+test("browser picker and import cover every catalog group exactly once", () => {
+  const accepted = new Set(mediaAccept.split(","));
+  for (const [group, kind] of [[formats.images, "image"], [formats.platformImages, "image"],
+                              [formats.videos, "video"], [formats.audios, "audio"]]) {
+    for (const ext of group) {
+      assert.ok(accepted.delete(ext), ext);
+      assert.equal(mediaKind("文件" + ext.toUpperCase()), kind, ext);
+    }
+  }
+  assert.equal(accepted.size, 0);
+  for (const name of [".aac", "hidden.mp3.exe", "track.wav ", "invalid.dvr--ms", "a.mр3"]) {
+    assert.equal(mediaKind(name), undefined);
+  }
+});
+
+test("audio/video extension counts exceed the published PotPlayer baselines", () => {
+  // ExeAtlas, PotPlayer 26.10.21.0: 110 file types including subtitles and playlists.
+  assert.ok(new Set([...formats.videos, ...formats.audios]).size > 110);
+  // gHacks 2020-12-26, published extension list (not decoder capabilities); see docs/FORMATS.md.
+  assert.ok(new Set(formats.videos).size > 53);
+  assert.ok(new Set(formats.audios).size > 29);
+  for (const name of ["music.MP3", "track.MKA", "sound.AIFF", "voice.OPUS", "mix.W64", "album.M4B"]) {
+    assert.equal(mediaKind(name), "audio");
+  }
+  for (const name of ["broadcast.DVR-MS", "movie.MKV", "take.MXF", "capture.NUT"]) {
+    assert.equal(mediaKind(name), "video");
+  }
+});
 
 test("legacy style opt-out overrides saved cinema choice", () => {
   assert.equal(effectiveStyle({ ...DEFAULT_OPTIONS, uiStyle: "cinema" }), "standard");

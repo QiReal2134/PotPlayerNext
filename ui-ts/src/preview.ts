@@ -1,4 +1,4 @@
-import { mediaUrl, reportFrame, isTauriRuntime, decodeImage, prepareVideo, releaseVideo } from "./bridge";
+import { mediaUrl, reportFrame, isTauriRuntime, decodeImage, prepareVideo, releaseVideo, setPreviewMode, closeViewer } from "./bridge";
 import type { MediaItem, PlaybackOptions } from "./types";
 import { LivePlayer, nextJob } from "./live";
 
@@ -58,7 +58,7 @@ export class PreviewController {
 
   private items: readonly MediaItem[] = [];
   private index = -1;
-  private media: HTMLVideoElement | HTMLImageElement | null = null;
+  private media: HTMLMediaElement | HTMLImageElement | null = null;
   private quick = false;
   private readonly live = new LivePlayer();
   public smokeMotion = false;
@@ -82,7 +82,8 @@ export class PreviewController {
   private mediaH = 0;
   private preloaders: HTMLImageElement[] = [];
 
-  constructor(container: HTMLElement, private options: PlaybackOptions, private onClose: (item: MediaItem) => void) {
+  constructor(container: HTMLElement, private options: PlaybackOptions,
+              private isStandalone: () => boolean, private onClose: (item: MediaItem) => void) {
     this.root.className = "preview-backdrop";
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
@@ -134,8 +135,8 @@ export class PreviewController {
     return this.root.querySelector<T>(selector)!;
   }
 
-  private get video(): HTMLVideoElement | null {
-    return this.media instanceof HTMLVideoElement ? this.media : null;
+  private get player(): HTMLMediaElement | null {
+    return this.media instanceof HTMLMediaElement ? this.media : null;
   }
 
   public isOpen(): boolean { return this.index >= 0; }
@@ -145,7 +146,9 @@ export class PreviewController {
     if (!items[index]) return;
     this.items = items;
     this.quick = quick;
+    if (quick && !this.isStandalone()) void setPreviewMode(true).catch(console.error);
     this.root.classList.add("open");
+    this.root.classList.toggle("quick", quick);
     document.getElementById("app")!.inert = true;
     this.show(index);
   }
@@ -162,79 +165,115 @@ export class PreviewController {
     this.get('[data-act="prev"]').hidden = index === 0;
     this.get('[data-act="next"]').hidden = index === this.items.length - 1;
     this.status.hidden = true;
-    const media = document.createElement(item.kind === "video" ? "video" : "img");
+    const media = document.createElement(item.kind === "image" ? "img" : item.kind);
     this.media = media;
     media.className = "preview-media";
     media.draggable = false;
-    this.controls.hidden = item.kind !== "video" || (this.quick && !this.options.showPreviewControls);
-    const id = nextJob();
-    let retried = false;
+    this.root.classList.toggle("audio-only", item.kind === "audio");
+    this.controls.hidden = item.kind === "image" || (this.quick && !this.options.showPreviewControls);
+    let attempts = 0;
     const fail = (message: string) => {
       if (this.media !== media) return;
-      if (!this.smokeMotion) reportFrame(item.path, 0, 0, this.quick, retried);
+      if (!this.smokeMotion) reportFrame(item.path, 0, 0, this.quick, attempts > 0);
       media.hidden = this.controls.hidden = true;
       this.status.textContent = message;
       this.status.hidden = false;
       this.wake();
     };
-    media.addEventListener("error", async () => {
-      if (this.media !== media) return;
-      if (retried || !isTauriRuntime()) {
+    let converting = false;
+    const retry = async (missingPicture = false) => {
+      if (this.media !== media || converting) return;
+      // A successful MP4 remux can still contain codecs that WebView2 cannot decode.
+      if (!isTauriRuntime() || attempts >= (item.kind === "video" ? 2 : 1)) {
         fail("无法预览此文件，请检查文件或媒体格式");
         return;
       }
-      retried = true;
-      const video = media instanceof HTMLVideoElement;
-      if (video) this.conversion = id;
-      this.status.textContent = video ? "正在使用 FFmpeg 转换视频…" : "正在解码图片…";
+      converting = true;
+      attempts = missingPicture ? 2 : attempts + 1;
+      if (missingPicture && media instanceof HTMLVideoElement) media.pause();
+      const id = nextJob();
+      const playable = media instanceof HTMLMediaElement;
+      if (playable) this.conversion = id;
+      this.status.textContent = playable ? "正在使用 FFmpeg 转换" + (item.kind === "audio" ? "音频…" : "视频…") : "正在解码图片…";
       this.status.hidden = false;
       try {
-        const url = video ? await prepareVideo(item.path, id) : await decodeImage(item.path);
+        const url = playable ? await prepareVideo(item.path, id, undefined, attempts > 1) : await decodeImage(item.path);
         if (this.media !== media) {
-          if (video) releaseVideo(id);
+          if (playable) releaseVideo(id);
           else URL.revokeObjectURL(url);
           return;
         }
-        if (!video) this.decoded = url;
+        if (!playable) this.decoded = url;
         this.status.hidden = true;
         media.src = url;
         this.wake();
       } catch (error) {
-        fail("无法预览：" + String(error));
+        if (this.media !== media) return;
+        // An audio-only MP4/WebM can still play even if there is no video to convert.
+        if (missingPicture && media instanceof HTMLVideoElement && !media.error) {
+          this.status.textContent = "仅音轨可用：" + String(error);
+          void media.play().catch(() => { this.controls.hidden = false; });
+          if (!this.smokeMotion) reportFrame(item.path, 0, 0, this.quick, true);
+        } else fail("无法预览：" + String(error));
+      } finally {
+        converting = false;
       }
-    });
-    if (media instanceof HTMLVideoElement) {
-      media.playsInline = true;
+    };
+    media.addEventListener("error", () => void retry());
+    this.stage.replaceChildren(media);
+    if (media instanceof HTMLMediaElement) {
+      if (media instanceof HTMLVideoElement) media.playsInline = true;
+      else {
+        const card = document.createElement("div");
+        card.className = "audio-track";
+        card.innerHTML = button("play", "播放") + "<span></span>";
+        card.querySelector("span")!.textContent = item.name;
+        this.stage.appendChild(card);
+      }
       media.autoplay = true;
       this.syncVolume();
       this.syncProgress();
       this.syncPlayButton();
       for (const event of ["timeupdate", "durationchange", "loadedmetadata"]) {
         media.addEventListener(event, () => {
-          if (this.video === media) this.syncProgress();
+          if (this.player === media) this.syncProgress();
         });
       }
       for (const event of ["play", "pause", "ended"]) {
         media.addEventListener(event, () => {
-          if (this.video !== media) return;
+          if (this.player !== media) return;
           if (media.paused || media.ended) this.endHold();
           this.syncPlayButton();
           this.wake();
         });
       }
     } else media.alt = item.name;
-    media.addEventListener(media instanceof HTMLVideoElement ? "loadedmetadata" : "load", () => {
-      this.measureLayout();
-      this.applyTransform();
-    });
-    media.addEventListener(media instanceof HTMLVideoElement ? "loadeddata" : "load", () => {
-      if (media !== this.media) return;
-      const [width, height] = media instanceof HTMLVideoElement
-        ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
-      if (!this.smokeMotion) reportFrame(item.path, width, height, this.quick, retried);
-      this.preloadAdjacent(index);
-    }, { once: true });
-    this.stage.replaceChildren(media);
+    if (media instanceof HTMLAudioElement) {
+      const onProgress = () => {
+        if (media !== this.media || !(media.currentTime > 0)) return;
+        media.removeEventListener("timeupdate", onProgress);
+        reportFrame(item.path, 0, 0, this.quick, attempts > 0, media.currentTime);
+        this.preloadAdjacent(index);
+      };
+      media.addEventListener("timeupdate", onProgress);
+    } else {
+      media.addEventListener(media instanceof HTMLVideoElement ? "loadedmetadata" : "load", () => {
+        this.measureLayout();
+        this.applyTransform();
+      });
+      media.addEventListener(media instanceof HTMLVideoElement ? "loadeddata" : "load", () => {
+        if (media !== this.media) return;
+        const [width, height] = media instanceof HTMLVideoElement
+          ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
+        // WebView2 can accept the audio track of a video and never emit an error.
+        if (media instanceof HTMLVideoElement && (!width || !height) && attempts < 2 && isTauriRuntime()) {
+          void retry(true);
+          return;
+        }
+        if (!this.smokeMotion) reportFrame(item.path, width, height, this.quick, attempts > 0);
+        this.preloadAdjacent(index);
+      });
+    }
     if (media instanceof HTMLImageElement) void this.live.attach(media, item, this.quick, this.smokeMotion);
     media.src = mediaUrl(item);
     this.setZoom(1);
@@ -270,7 +309,7 @@ export class PreviewController {
     }
     this.mediaW = 0;
     this.mediaH = 0;
-    const video = this.video;
+    const video = this.player;
     this.media = null;
     if (video) {
       video.pause();
@@ -288,10 +327,17 @@ export class PreviewController {
   public close(): void {
     const last = this.items[this.index];
     if (!last) return;
+    // A standalone viewer has no library underneath. Keep it interactive until
+    // the native window is destroyed, including if IPC fails and Esc is retried.
+    if (this.isStandalone()) {
+      void closeViewer().catch(console.error);
+      return;
+    }
     this.release();
     this.items = [];
     this.index = -1;
-    this.root.classList.remove("open", "idle");
+    this.root.classList.remove("open", "idle", "quick");
+    if (this.quick) void setPreviewMode(false).catch(console.error);
     document.getElementById("app")!.inert = false;
     if (document.fullscreenElement === this.root) void document.exitFullscreen().catch(() => {});
     this.onClose(last);
@@ -302,7 +348,7 @@ export class PreviewController {
     this.lastWake = performance.now();
     window.clearTimeout(this.idleTimer);
     this.root.classList.remove("idle");
-    if (!this.isOpen() || !this.status.hidden || this.video?.paused) return;
+    if (!this.isOpen() || !this.status.hidden || this.media instanceof HTMLAudioElement || this.player?.paused) return;
     this.idleTimer = window.setTimeout(() => {
       if (!this.drag && !this.root.querySelector(".viewer-ui :focus-visible, .viewer-ui :active, button:hover, input:hover")) {
         this.root.classList.add("idle");
@@ -335,11 +381,11 @@ export class PreviewController {
         case "fullscreen": this.toggleFullscreen(); break;
         default:
           if (target === this.stage && this.zoom <= 1) this.close();
-          else if (target === this.video && this.zoom <= 1) this.togglePlay();
+          else if (target === this.player && this.zoom <= 1) this.togglePlay();
       }
     });
     this.seek.addEventListener("input", () => {
-      const video = this.video;
+      const video = this.player;
       if (video && Number.isFinite(video.duration)) {
         video.currentTime = this.seek.valueAsNumber / 10000 * video.duration;
         this.syncProgress();
@@ -411,15 +457,16 @@ export class PreviewController {
     if (!this.isOpen() || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
     this.wake();
     const key = e.key.toLowerCase();
+    const isSpace = key === " " || e.code === "Space";
     if (key === "escape") {
       e.preventDefault();
       this.close();
       return;
     }
     if (e.target instanceof HTMLInputElement) return;
-    if (e.target instanceof HTMLButtonElement && (key === " " || key === "enter")) return;
-    const step = key === "pageup" || (!this.video && key === "arrowleft") ? -1 :
-      key === "pagedown" || (!this.video && key === "arrowright") ? 1 : 0;
+    if (e.target instanceof HTMLButtonElement && (isSpace || key === "enter")) return;
+    const step = key === "pageup" || (!this.player && key === "arrowleft") ? -1 :
+      key === "pagedown" || (!this.player && key === "arrowright") ? 1 : 0;
     if (step) {
       e.preventDefault();
       if (!e.repeat) this.show(this.index + step);
@@ -431,23 +478,27 @@ export class PreviewController {
       return;
     }
     if (e.repeat) return;
+    if (isSpace) {
+      if (this.quick) this.close(); else if (this.player) this.togglePlay(); else this.live.toggle();
+      e.preventDefault();
+      return;
+    }
     switch (key) {
-      case " ": if (this.quick) this.close(); else if (this.video) this.togglePlay(); else this.live.toggle(); break;
       case "l": this.live.toggle(); break;
       case "r": this.setZoom(1); break;
       case "1": this.toggleActualSize(); break;
       case "f": this.toggleFullscreen(); break;
-      case "m": if (this.video) this.toggleMute(); else this.live.toggleMute(); break;
-      case "c": if (this.video && this.status.hidden) this.controls.hidden = !this.controls.hidden; break;
+      case "m": if (this.player) this.toggleMute(); else this.live.toggleMute(); break;
+      case "c": if (this.player && this.status.hidden) this.controls.hidden = !this.controls.hidden; break;
       case "arrowleft": case "a": this.seekBy(-this.options.seekSeconds); break;
       case "arrowright": case "d":
-        if (this.video && this.options.holdDoubleSpeed && !this.video.paused && !this.video.ended) {
+        if (this.player && this.options.holdDoubleSpeed && !this.player.paused && !this.player.ended) {
           if (this.holdKey) return;
           this.holdKey = key;
           this.holdTimer = window.setTimeout(() => {
-            if (!this.video || !this.holdKey || this.video.paused || this.video.ended) return;
+            if (!this.player || !this.holdKey || this.player.paused || this.player.ended) return;
             this.speeding = true;
-            this.video.playbackRate = 2;
+            this.player.playbackRate = 2;
             this.get(".viewer-speed").hidden = false;
           }, 250);
         } else this.seekBy(this.options.seekSeconds);
@@ -459,7 +510,7 @@ export class PreviewController {
 
   private endHold(): void {
     window.clearTimeout(this.holdTimer);
-    if (this.video && this.speeding) this.video.playbackRate = 1;
+    if (this.player && this.speeding) this.player.playbackRate = 1;
     this.get(".viewer-speed").hidden = true;
     this.speeding = false;
     this.holdKey = "";
@@ -473,21 +524,26 @@ export class PreviewController {
   }
 
   private togglePlay(): void {
-    const video = this.video;
+    const video = this.player;
     if (!video) return;
     if (video.paused) void video.play().catch(() => {
-      if (video === this.video && !video.error) this.controls.hidden = false;
+      if (video === this.player && !video.error) this.controls.hidden = false;
     });
     else video.pause();
   }
 
   private syncPlayButton(): void {
-    const video = this.video;
+    const video = this.player;
     if (!video) return;
     const key = this.quick ? "" : "空格";
-    if (video.ended) updateButton(this.playBtn, "replay", "重播", key);
-    else if (video.paused) updateButton(this.playBtn, "play", "播放", key);
-    else updateButton(this.playBtn, "pause", "暂停", key);
+    const update = (btn: HTMLButtonElement) => {
+      if (video.ended) updateButton(btn, "replay", "重播", key);
+      else if (video.paused) updateButton(btn, "play", "播放", key);
+      else updateButton(btn, "pause", "暂停", key);
+    };
+    update(this.playBtn);
+    const audioButton = this.stage.querySelector<HTMLButtonElement>(".audio-track button");
+    if (audioButton) update(audioButton);
   }
 
   private toggleMute(): void {
@@ -499,10 +555,10 @@ export class PreviewController {
   }
 
   private syncVolume(): void {
-    if (!this.video) return;
+    if (!this.player) return;
     const level = this.volume.valueAsNumber;
-    this.video.volume = level / 100;
-    this.video.muted = this.muted;
+    this.player.volume = level / 100;
+    this.player.muted = this.muted;
     const silent = this.muted || !level;
     updateButton(this.muteBtn, silent ? "muted" : "sound", silent ? "取消静音" : "静音", "M");
     this.volume.style.setProperty("--played", level + "%");
@@ -511,14 +567,14 @@ export class PreviewController {
   }
 
   private seekBy(delta: number): void {
-    const video = this.video;
+    const video = this.player;
     if (!video || !Number.isFinite(video.duration)) return;
     video.currentTime = clamp(video.currentTime + delta, 0, video.duration);
     this.syncProgress();
   }
 
   private syncProgress(): void {
-    const video = this.video;
+    const video = this.player;
     if (!video) return;
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const ratio = duration > 0 ? video.currentTime / duration : 0;
@@ -565,6 +621,7 @@ export class PreviewController {
   }
 
   private setZoom(next: number, x = innerWidth / 2, y = innerHeight / 2, actual = false): void {
+    if (this.media instanceof HTMLAudioElement) next = 1;
     this.actualSize = actual;
     const scale = actual ? next : Math.abs(next - 1) < .04 ? 1 : clamp(next, .1, Math.max(8, 1 / this.imageFitRatio()));
     const ratio = scale / this.zoom;
@@ -581,7 +638,7 @@ export class PreviewController {
     if (this.actualSize) this.zoom = 1 / ratio;
     const percent = Math.round(this.zoom * ratio * 100);
     this.zoomEl.textContent = percent ? percent + "%" : "<1%";
-    this.zoomEl.title = this.video ? "适应窗口 (R)" : "适应窗口 (R) · 双击图片切换原始大小 (1)";
+    this.zoomEl.title = this.player ? "适应窗口 (R)" : "适应窗口 (R) · 双击图片切换原始大小 (1)";
     const { maxX, maxY } = this.panLimits();
     this.panX = clamp(this.panX, -maxX, maxX);
     this.panY = clamp(this.panY, -maxY, maxY);
@@ -596,8 +653,8 @@ export class PreviewController {
     let height = this.mediaH || this.media.clientHeight;
     const stageW = this.stageW || this.stage.clientWidth;
     const stageH = this.stageH || this.stage.clientHeight;
-    const video = this.video;
-    if (video && video.videoWidth && video.videoHeight) {
+    const video = this.player;
+    if (video instanceof HTMLVideoElement && video.videoWidth && video.videoHeight) {
       const fit = Math.min(width / video.videoWidth, height / video.videoHeight);
       width = fit * video.videoWidth;
       height = fit * video.videoHeight;

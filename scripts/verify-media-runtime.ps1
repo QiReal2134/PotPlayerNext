@@ -8,7 +8,7 @@ $files=foreach ($name in 'PotPlayerNext.exe','PreviewHost.exe','LICENSE.txt','TH
     @{name=$name;sha256=(Get-FileHash -LiteralPath $path).Hash}
 }
 $notices=Get-Content -Raw -LiteralPath (Join-Path $folder 'DEPENDENCIES.txt')
-foreach ($id in 'tauri','image','@tauri-apps/api','@tauri-apps/plugin-dialog') {
+foreach ($id in 'tauri','image','rune','rune-image','@tauri-apps/api','@tauri-apps/plugin-dialog') {
     if (!$notices.Contains("===== $id ")) {throw "Missing dependency: $id"}
 }
 @{files=$files;scope='Static payload check only. WebView and optional FFmpeg require separate runtime tests.'}|ConvertTo-Json -Depth 4

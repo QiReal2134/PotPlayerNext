@@ -25,8 +25,8 @@ try {
         Set-Location src-tauri
         Run cargo @('fmt','--all','--','--check')
         $release=@('--locked','--release','--features','tauri/custom-protocol')
-        Run cargo (@('test') + $release + @('--lib'))
-        Run cargo (@('clippy') + $release + @('--all-targets','--','-D','warnings'))
+        Run cargo (@('test','--workspace') + $release + @('--lib'))
+        Run cargo (@('clippy','--workspace') + $release + @('--all-targets','--','-D','warnings'))
         if (!$TestOnly) {
             Run cargo (@('build') + $release)
             $metaRaw = cargo metadata --format-version 1 --no-deps --locked

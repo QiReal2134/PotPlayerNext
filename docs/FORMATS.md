@@ -1,16 +1,23 @@
-# 0.5.0 格式与解码路径
+# 0.5.1 格式与解码路径
 
-formats/media-formats.json 是桌面目录和浏览器导入的共同来源。115 个后缀表示**识别**；其中 associations 子集（22 种图片、3 种视频）用于 MSI 可选关联，不保证任意编码都能播放。
+[共享清单](../formats/media-formats.json)用于桌面打开、目录扫描、浏览器导入和资源管理器快捷预览。共识别 **255 个不重复后缀**：107 个视频、84 个音频、64 个图片（其中 31 个归入系统解码组）。MSI 可选关联仍为 22 个图片和 3 个视频后缀，不改系统默认应用。
+
+**对比口径**：仅音视频就有 191 个不同后缀，数量高于 [ExeAtlas 为 PotPlayer 26.10.21.0 列出的 110 个文件类型](https://exeatlas.com/en/download/potplayer/)（该表还包含字幕、播放列表等）。这是第三方清单，不是官方完整支持矩阵。
+
+按 [gHacks 于 2020-12-26 列出的 PotPlayer 后缀](https://www.ghacks.net/2020/12/26/a-look-at-potplayer-in-2020/)分组计数，不含图片与播放列表，视频为 107 对 53，音频为 84 对 29。测试分别检查两组数量和音视频去重总数。后缀可能是同一封装的别名，分类也有差异（例如 M4B 在这里归音频）。这不是逐项包含关系，也不是与当前版 PotPlayer 的解码器或实播能力对比。
+
+## 打开与回退
 
 | 路径 | 能力和边界 |
 |---|---|
-| WebView2 | 先用 img/video 打开原文件；实际能力以安装的运行时、系统和文件编码为准。SVG、动画 GIF 等优先保留浏览器行为。 |
-| Windows 图像组件 | HEIC、HEIF、AVIF 封面和缩略图在 WebView2 解码失败时回退到 WIC 第一帧，需要相应的 HEIF、HEVC 或 AV1 扩展。无法解码封面时仍可尝试播放已识别的短片。 |
-| Rust 图片回退 | image crate 提供 PNG、JPEG、BMP、WebP、GIF、ICO、TIFF、TGA、Netpbm/PAM、QOI。另支持 8 位每平面 PCX 灰度或 RGB(A)，以及 CUR / ANI 首帧（经典 DIB）。不把索引 PCX 当灰度展示，不承诺所有 RAW、PSD、HEIC、JXL 或 JPEG XR 文件可用。 |
+| WebView2 | 优先直接打开图片、视频和音频，如 APNG、MP4、WebM、WAV、MP3、FLAC。结果取决于运行时、系统和文件编码。纯浏览器模式只使用浏览器解码，不具备下列桌面回退能力。 |
+| Windows 图像组件（WIC） | 系统解码组包括 HEIC、HEIF、AVIF、JPEG XR、JPEG 2000、JXL、PSD 和相机 RAW 等。需本机安装对应 WIC 解码器；只取第一帧。封面不可用时仍可尝试播放已识别的实况短片。 |
+| Rust 图片回退 | PNG、JPEG、BMP、WebP、GIF、ICO、TIFF、TGA、Netpbm/PAM、QOI、DDS（部分 DXT 压缩）、Radiance HDR/RGBE、OpenEXR、Farbfeld。另支持每平面 8 位灰度或 RGB(A) PCX、经典 DIB 的 CUR / ANI 首帧。浮点图转成 8 位预览，不是 HDR 显示输出。 |
 | 图片预算 | Rust 路径限制长宽、总像素和输出边长；常规解码 4000 万像素以内，预览长边 2560，缩略图 192。两路图片缩略图请求，按可见范围回收。此预算不等于整个 WebView 或 GPU 内存上限。 |
-| 视频回退 | 仅当 WebView2 打开失败且提供外部 FFmpeg 时尝试转换。先封装成 MP4，命令失败再尝试 libx264/AAC。非流式，受 120 秒、约 2 GB 输出及本机编码器限制。不能确保所有 MP4 内部编码均受系统支持。切换文件时取消旧任务。 |
+| 视频回退 | 对 MKV、MXF、NUT、DVR-MS、Bink、VC-1、VVC 等，直放失败后尝试用 FFmpeg 重新封装为 MP4；封装失败、WebView2 报解码错误，或加载后仅有音轨而没有画面时，尝试转为 H.264/AAC。SWF 只尝试其中的媒体流，不运行交互内容。 |
+| 音频回退 | 对 AIFF、CAF、AC-3、DTS、WavPack、TTA、DSF、模块音乐等，直放失败后用 FFmpeg 提取首条音轨，忽略封面，临时转为 48 kHz 双声道 AAC（192 kb/s，有损试听）。MOD 与摄像机视频同名，列在视频组。 |
 
-桌面和浏览器共用识别表，但纯浏览器不具备 Rust 及 FFmpeg 回退。新版不使用 FFmpegInteropX；不要用 0.4.0 的 Windows MediaPlayer 测试替代当前验收。
+**外置 FFmpeg**：把 `ffmpeg.exe` 放在播放器旁，或将 `PPN_FFMPEG` 设置为它的绝对路径后重启播放器。程序不随包分发 FFmpeg。需具备源格式对应的解码器与 AAC 编码器；视频转码需 libx264，部分模块音乐需 libopenmpt。回退采用非流式临时文件，每次后台转换限 120 秒、约 2 GB 输出；切换文件时取消旧任务，原文件不变。后缀可识别不表示每种编码、加密内容或损坏文件都能播放。
 
 ## 实况照片
 

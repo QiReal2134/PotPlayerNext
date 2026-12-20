@@ -1,0 +1,13 @@
+[package]
+name = "potplayer_next_rune_preview"
+version = "0.5.1"
+edition = "2024"
+license = "GPL-3.0-only"
+workspace = "../../ui-ts/src-tauri"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "efabe33d6a5978d30e3e839a8b57e0c567672205", default-features = false, features = ["full-runtime", "text-system", "uber-shaders", "cpu-boot"] }
+# Keep the real pixel atlas without enabling Rune's bundled codecs or developer tools.
+# Enable Rune's native still and animated raster codecs without pulling its optional
+# vector, PDF, AVIF, or browser stacks into the quick-preview binary.
+rune-image = { git = "https://github.com/anomalyco/rune", rev = "efabe33d6a5978d30e3e839a8b57e0c567672205", default-features = false, features = ["runtime", "animated", "bmp", "gif", "icc", "jpeg", "png", "webp"] }

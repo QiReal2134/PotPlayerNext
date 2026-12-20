@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
-  "images": [".jpg", ".jpeg", ".jpe", ".jfif", ".jif", ".png", ".bmp", ".dib", ".gif", ".tif", ".tiff", ".ico", ".cur", ".ani", ".svg", ".jxr", ".wdp", ".hdp", ".tga", ".pbm", ".pgm", ".ppm", ".pnm", ".pam", ".qoi", ".pcx", ".jps", ".pns"],
-  "platformImages": [".webp", ".heic", ".heif", ".heics", ".avif", ".avifs", ".dds", ".jxl", ".jp2", ".j2k", ".jpx", ".jpf", ".psd", ".mpo", ".arw", ".cr2", ".cr3", ".dng", ".erf", ".nef", ".nrw", ".orf", ".pef", ".raf", ".raw", ".rw2", ".rwl", ".srw", ".sr2", ".srf"],
-  "videos": [".mp4", ".mp4v", ".m4v", ".mkv", ".mk3d", ".mov", ".qt", ".avi", ".divx", ".wmv", ".asf", ".webm", ".flv", ".f4v", ".ogv", ".ogm", ".rm", ".rmvb", ".mpeg", ".mpg", ".mpe", ".m1v", ".m2v", ".mpv", ".ts", ".m2t", ".mts", ".m2ts", ".m2p", ".tp", ".trp", ".3gp", ".3gpp", ".3g2", ".3gp2", ".vob", ".vro", ".mxf", ".dv", ".amv", ".nsv", ".evo", ".mod", ".tod", ".wtv", ".ivf", ".y4m", ".mjpg", ".mjpeg", ".fli", ".flc", ".h264", ".264", ".h265", ".265", ".hevc", ".obu"],
+  "images": [".jpg", ".jpeg", ".jpe", ".jfif", ".jif", ".png", ".bmp", ".dib", ".gif", ".tif", ".tiff", ".ico", ".cur", ".ani", ".svg", ".tga", ".pbm", ".pgm", ".ppm", ".pnm", ".pam", ".qoi", ".pcx", ".jps", ".pns", ".webp", ".dds", ".hdr", ".rgbe", ".exr", ".ff", ".farbfeld", ".apng"],
+  "platformImages": [".jxr", ".wdp", ".hdp", ".heic", ".heif", ".heics", ".avif", ".avifs", ".jxl", ".jp2", ".j2k", ".jpx", ".jpf", ".psd", ".mpo", ".arw", ".cr2", ".cr3", ".dng", ".erf", ".nef", ".nrw", ".orf", ".pef", ".raf", ".raw", ".rw2", ".rwl", ".srw", ".sr2", ".srf"],
+  "videos": [".mp4", ".mp4v", ".m4v", ".mkv", ".mk3d", ".mov", ".qt", ".avi", ".divx", ".wmv", ".asf", ".webm", ".flv", ".f4v", ".ogv", ".ogm", ".rm", ".rmvb", ".mpeg", ".mpg", ".mpe", ".m1v", ".m2v", ".mpv", ".ts", ".m2t", ".mts", ".m2ts", ".m2p", ".tp", ".trp", ".3gp", ".3gpp", ".3g2", ".3gp2", ".vob", ".vro", ".mxf", ".dv", ".amv", ".nsv", ".evo", ".mod", ".tod", ".wtv", ".ivf", ".y4m", ".mjpg", ".mjpeg", ".fli", ".flc", ".h264", ".264", ".h265", ".265", ".hevc", ".obu", ".dvr-ms", ".wm", ".wmp", ".mpv2", ".mp2v", ".mpeg1", ".mpeg2", ".mpeg4", ".tpr", ".k3g", ".skm", ".swf", ".bik", ".smk", ".rv", ".mqv", ".mj2", ".gxf", ".nuv", ".nut", ".ogx", ".h261", ".h263", ".vc1", ".av1", ".vvc", ".dnxhd", ".dav", ".rec", ".tts", ".roq", ".thp", ".4xm", ".cine", ".yuv4mpeg", ".vivo", ".viv", ".pva", ".mtv", ".mvi", ".xmv", ".vmd", ".cpk", ".mpegts", ".mjpeg2k", ".h266", ".266", ".dirac", ".mlv", ".r3d"],
+  "audios": [".mp3", ".mp2", ".mp1", ".mpa", ".m1a", ".m2a", ".wav", ".wave", ".w64", ".bwf", ".wma", ".aac", ".adts", ".latm", ".loas", ".m4a", ".m4b", ".m4r", ".alac", ".flac", ".ogg", ".oga", ".opus", ".spx", ".mka", ".weba", ".ra", ".ac3", ".eac3", ".a52", ".ec3", ".dts", ".dtshd", ".truehd", ".thd", ".mlp", ".ape", ".wv", ".tak", ".tta", ".mpc", ".mpp", ".dsf", ".aiff", ".aif", ".aifc", ".au", ".snd", ".caf", ".amr", ".awb", ".voc", ".shn", ".oma", ".aa3", ".vqf", ".adx", ".brstm", ".bfstm", ".bcstm", ".ast", ".vag", ".xvag", ".fsb", ".xwma", ".dss", ".gsm", ".qcp", ".ilbc", ".spdif", ".pvf", ".sox", ".it", ".xm", ".s3m", ".mptm", ".mtm", ".stm", ".ult", ".669", ".med", ".okt", ".amf", ".far"],
   "associations": {
     "image": [".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".gif", ".webp", ".avif", ".ico", ".svg", ".tif", ".tiff", ".tga", ".pbm", ".pgm", ".ppm", ".pnm", ".pam", ".qoi", ".pcx", ".cur", ".ani"],
     "video": [".mp4", ".m4v", ".webm"]
   },
   "notes": {
     "images": "Catalog recognition. WebView2 first; Rust image, PCX and static cursor adapters on failure. See docs/FORMATS.md for limits.",
-    "platformImages": "Recognition does not imply decoding. Browser and Windows codec support varies.",
+    "platformImages": "Try WebView2 and installed Windows Imaging Component codecs; decoding depends on the host.",
     "videos": "WebView2 first. Desktop fallback requires a separate FFmpeg executable; no FFmpeg binaries are bundled.",
-    "associations": "Conservative MSI registration subset; not a statement that every file with this extension can be played."
+    "associations": "Conservative MSI registration subset; not a statement that every file with this extension can be played.",
+    "audios": "WebView2 first. Desktop fallback converts the first audio stream to AAC using external FFmpeg."
   }
 }

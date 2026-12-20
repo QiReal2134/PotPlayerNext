@@ -38,28 +38,40 @@ struct FormatManifest<'a> {
     platform_images: Vec<&'a str>,
     #[serde(borrow)]
     videos: Vec<&'a str>,
+    #[serde(borrow)]
+    audios: Vec<&'a str>,
 }
 
 const FORMAT_MANIFEST: &str = include_str!("../../../formats/media-formats.json");
 
+fn manifest() -> &'static FormatManifest<'static> {
+    static MANIFEST: OnceLock<FormatManifest<'static>> = OnceLock::new();
+    MANIFEST.get_or_init(|| {
+        serde_json::from_str(FORMAT_MANIFEST).expect("Invalid embedded media format manifest")
+    })
+}
+
+/// Extension without the leading dot, as returned by Path::extension.
+pub fn is_platform_image(ext: &str) -> bool {
+    manifest()
+        .platform_images
+        .iter()
+        .any(|s| s[1..].eq_ignore_ascii_case(ext))
+}
+
 fn extensions() -> &'static [(&'static str, &'static str)] {
     static EXTENSIONS: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
     EXTENSIONS.get_or_init(|| {
-        // Checked-in data is validated by tests. Strings borrow the embedded JSON, not per-file heaps.
-        let manifest: FormatManifest<'static> =
-            serde_json::from_str(FORMAT_MANIFEST).expect("Invalid embedded media format manifest");
-        let mut entries: Vec<_> = manifest
-            .images
-            .into_iter()
-            .chain(manifest.platform_images)
-            .map(|extension| (&extension[1..], "image"))
-            .chain(
-                manifest
-                    .videos
-                    .into_iter()
-                    .map(|extension| (&extension[1..], "video")),
-            )
-            .collect();
+        let formats = manifest();
+        let mut entries: Vec<_> = [
+            (&formats.images, "image"),
+            (&formats.platform_images, "image"),
+            (&formats.videos, "video"),
+            (&formats.audios, "audio"),
+        ]
+        .into_iter()
+        .flat_map(|(group, kind)| group.iter().map(move |ext| (&ext[1..], kind)))
+        .collect();
         entries.sort_unstable_by_key(|entry| entry.0);
         entries
     })
@@ -367,18 +379,53 @@ mod tests {
             .into_iter()
             .chain(manifest.platform_images)
             .chain(manifest.videos)
+            .chain(manifest.audios)
         {
             assert!(extension.starts_with('.'));
-            assert!(extension.len() > 1);
-            assert!(
-                extension[1..]
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-            );
+            assert!((2..=17).contains(&extension.len()));
+            assert!(extension[1..].split('-').all(|part| {
+                !part.is_empty()
+                    && part
+                        .bytes()
+                        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            }));
             assert!(unique.insert(extension), "Duplicate extension: {extension}");
             assert!(media_kind(Path::new(&format!("fixture{extension}"))).is_some());
         }
         assert_eq!(unique.len(), extensions().len());
+    }
+
+    #[test]
+    fn extended_formats_agree_in_scans_and_probes() {
+        let dir = test_directory("extended");
+        fs::create_dir_all(&dir).unwrap();
+        for (name, kind) in [
+            ("曲.FlAc", "audio"),
+            ("audio.M4B", "audio"),
+            ("song.669", "audio"),
+            ("tv.DVR-MS", "video"),
+            ("render.EXR", "image"),
+        ] {
+            let file = dir.join(name);
+            fs::write(&file, b"fixture").unwrap();
+            assert_eq!(probe_file(&file).items[0].kind, kind);
+        }
+        for name in ["audio.mp3.exe", "x.dvr--ms", "song.flaс", "x.wav "] {
+            assert_eq!(media_kind(Path::new(name)), None);
+        }
+        let result = scan_folder(&dir);
+        assert_eq!(result.items.len(), 5);
+        assert_eq!(
+            result
+                .items
+                .iter()
+                .filter(|item| item.kind == "audio")
+                .count(),
+            3
+        );
+        assert!(is_platform_image("JXR"));
+        assert!(!is_platform_image("DDS"));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

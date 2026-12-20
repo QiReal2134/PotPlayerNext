@@ -1,5 +1,5 @@
-export type MediaKind = "image" | "video";
-export type FilterKind = "all" | "image" | "video";
+export type MediaKind = "image" | "video" | "audio";
+export type FilterKind = "all" | MediaKind;
 export type UiStyle = "workbench" | "compact" | "cinema";
 
 export interface MediaItem {

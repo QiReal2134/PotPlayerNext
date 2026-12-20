@@ -13,7 +13,7 @@ import {
   saveSettings,
   scanDirectory,
 } from "./bridge";
-import formats from "../../formats/media-formats.json";
+import { mediaAccept, mediaKind } from "./formats";
 import { effectiveStyle, itemIndex, SettingsQueue, windowRange } from "./logic";
 import { fmtTime, PreviewController } from "./preview";
 import { indexCompanions, motionPhoto } from "./motion";
@@ -37,6 +37,7 @@ const icons = {
   search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
   all: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/>',
+  audio: '<path d="M9 17V6l11-2v11M9 10l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>',
   video: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>',
   settings: '<path d="m10 2.8 4 0 .6 2.3 2 .9 2.1-1.1 2.1 3.5-1.8 1.8v3.6l1.8 1.8-2.1 3.5-2.1-1.1-2 .9-.6 2.3h-4l-.6-2.3-2-.9-2.1 1.1-2.1-3.5L5 13.8v-3.6L3.2 8.4l2.1-3.5L7.4 6l2-.9z"/><circle cx="12" cy="12" r="3.3"/>',
   path: '<path d="m8 7 5 5-5 5M15 17h5M4 7v10"/>',
@@ -51,15 +52,12 @@ function icon(name: keyof typeof icons, size = 18): string {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 }
 
-const categories = { all: "全部媒体", image: "图片", video: "视频" } as const;
+const categories = { all: "全部媒体", image: "图片", video: "视频", audio: "音频" } as const;
 const layouts = { standard: "标准列表", workbench: "工作台", compact: "紧凑列表", cinema: "影院网格" } as const;
 
 function layoutIcon(style: keyof typeof layouts): string {
   return icon(style === "cinema" ? "all" : style, 19);
 }
-
-const IMAGE_EXTS = new Set([...formats.images, ...formats.platformImages]);
-const VIDEO_EXTS = new Set(formats.videos);
 
 class PotPlayerApp {
   private readonly root: HTMLElement;
@@ -67,7 +65,7 @@ class PotPlayerApp {
   private currentFolder: string | null = null;
   private allItems: MediaItem[] = [];
   private lowerNames: string[] = [];
-  private imageCount = 0;
+  private counts: Record<FilterKind, number> = { all: 0, image: 0, video: 0, audio: 0 };
   private allTotalBytes = 0;
   private filtered: MediaItem[] = [];
   private filteredTotalBytes = 0;
@@ -80,6 +78,7 @@ class PotPlayerApp {
 
   private request = 0;
   private standalone = false;
+  private quickWindow = false;
   private settings?: SettingsQueue;
   private refreshWindow?: (index?: number) => void;
   private refreshRaf = 0;
@@ -122,8 +121,7 @@ class PotPlayerApp {
     this.root = root;
     this.setupThemeListener();
     this.mountShell();
-    this.preview = new PreviewController(document.body, this.options, item => {
-      if (this.standalone) { void closeViewer(); return; }
+    this.preview = new PreviewController(document.body, this.options, () => this.standalone, item => {
       const index = this.filtered.indexOf(item);
       if (index >= 0) this.selectItem(index);
       this.focusPane();
@@ -158,6 +156,10 @@ class PotPlayerApp {
           const paths = event.payload.paths;
           const first = paths.find(path => motionPhoto.test(path)) ?? paths[0];
           if (first) {
+            if (this.quickWindow) {
+              void this.openPath(first, true, true);
+              return;
+            }
             const wasStandalone = this.standalone;
             this.standalone = false;
             if (this.preview.isOpen()) this.preview.close();
@@ -192,6 +194,7 @@ class PotPlayerApp {
     this.applyAppearance();
 
     const initial = launchRes.status === "fulfilled" ? launchRes.value : { path: null, quick: false };
+    this.quickWindow = initial.quick;
     this.preview.smokeMotion = "smokeMotion" in initial && initial.smokeMotion === true;
     if (initial.path && !this.request) {
       if (!initial.quick) this.renderAll();
@@ -350,7 +353,7 @@ class PotPlayerApp {
     this.browserFileInput = document.createElement("input");
     this.browserFileInput.type = "file";
     this.browserFileInput.multiple = true;
-    this.browserFileInput.accept = "image/*,video/*,.heic,.heif,.avif,.mov";
+    this.browserFileInput.accept = mediaAccept;
     this.browserFileInput.style.display = "none";
     document.body.appendChild(this.browserFileInput);
 
@@ -564,10 +567,13 @@ class PotPlayerApp {
       }
       if (e.target instanceof Element && e.target.closest("input,textarea,select,button")) return;
 
-      if (e.key === " " && this.selectedIndex !== null) {
+      const isSpace = e.key === " " || e.code === "Space";
+      if (isSpace && this.filtered.length > 0) {
         if (e.repeat) return;
         e.preventDefault();
-        const item = this.filtered[this.selectedIndex];
+        const index = this.selectedIndex ?? 0;
+        if (this.selectedIndex === null) this.selectItem(index, false);
+        const item = this.filtered[index];
         if (item) this.openPreview(item, true);
         return;
       }
@@ -610,8 +616,7 @@ class PotPlayerApp {
     if (!list || list.length === 0) return;
     const items: MediaItem[] = [];
     for (const f of Array.from(list)) {
-      const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
-      const kind = IMAGE_EXTS.has(ext) ? "image" : VIDEO_EXTS.has(ext) ? "video" : null;
+      const kind = mediaKind(f.name);
       if (!kind) continue;
       items.push({
         path: f.webkitRelativePath || f.name,
@@ -628,7 +633,7 @@ class PotPlayerApp {
     this.currentFolder = list[0].webkitRelativePath.split("/")[0] || "所选媒体";
     this.setItems(items);
     this.truncated = false;
-    this.notice = items.length === 0 ? "所选文件中未找到受支持的图片或视频。" : null;
+    this.notice = items.length === 0 ? "所选文件中未找到受支持的图片、视频或音频。" : null;
     this.rebuildFilter();
     this.selectedIndex = this.filtered.length > 0 ? 0 : null;
     this.renderAll();
@@ -649,16 +654,15 @@ class PotPlayerApp {
     this.allItems = items;
     const len = items.length;
     const lowers = new Array<string>(len);
-    let imgs = 0;
+    this.counts = { all: len, image: 0, video: 0, audio: 0 };
     let totalBytes = 0;
     for (let i = 0; i < len; i++) {
       const item = items[i];
       lowers[i] = item.name.toLowerCase();
-      if (item.kind === "image") imgs++;
+      this.counts[item.kind]++;
       totalBytes += item.bytes;
     }
     this.lowerNames = lowers;
-    this.imageCount = imgs;
     this.allTotalBytes = totalBytes;
   }
 
@@ -832,16 +836,12 @@ class PotPlayerApp {
   }
 
   private renderSidebar(): void {
-    const imgs = this.imageCount;
-    const vids = this.allItems.length - imgs;
-    const counts: Record<FilterKind, number> = { all: this.allItems.length, image: imgs, video: vids };
-
     this.root.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((btn) => {
       const k = btn.dataset.kind as FilterKind;
       btn.classList.toggle("active", this.filterKind === k);
       btn.setAttribute("aria-pressed", String(this.filterKind === k));
       const badge = btn.querySelector<HTMLElement>(`[data-count="${k}"]`);
-      if (badge) badge.textContent = String(counts[k]);
+      if (badge) badge.textContent = String(this.counts[k]);
     });
 
     this.root.querySelector<HTMLSelectElement>("#filter-select")!.value = this.filterKind;
@@ -883,9 +883,9 @@ class PotPlayerApp {
     if (this.filtered.length === 0) {
       if (!this.currentFolder) {
         pane.innerHTML = `
-          <button class="empty-state drop-target" data-open="file" aria-label="打开文件，也可以拖入照片、视频或文件夹">
+          <button class="empty-state drop-target" data-open="file" aria-label="打开文件，也可以拖入照片、视频、音频或文件夹">
             <img class="film" src="/film.svg" alt="" draggable="false" />
-            <span class="drop-prompt">将照片、视频或文件夹拖到这里</span>
+            <span class="drop-prompt">将照片、视频、音频或文件夹拖到这里</span>
             <span class="drop-release">松开即可打开</span>
           </button>`;
         return;
@@ -894,7 +894,7 @@ class PotPlayerApp {
       pane.innerHTML = `
         <div class="empty-state">
           ${icon(filtered ? "search" : "folder", 32)}
-          <h2>${filtered ? "没有匹配的文件" : "此文件夹中没有图片或视频"}</h2>
+          <h2>${filtered ? "没有匹配的文件" : "此文件夹中没有图片、视频或音频"}</h2>
           <div class="empty-actions">
             ${filtered ? '<button class="btn" id="reset-filter">清除筛选</button>' : `
               <button class="btn btn-primary" data-open="file">${icon("file", 17)}打开文件</button>
@@ -1041,6 +1041,7 @@ class PotPlayerApp {
     const thumbHtml =
       item.kind === "image"
         ? `<img alt="" decoding="async" />`
+        : item.kind === "audio" ? icon("audio", isCinema ? 38 : 22)
         : `<video muted playsinline preload="metadata" data-src="${escapeAttr(mediaUrl(item))}#t=0.1"></video>
            <span class="video-symbol">${icon("video", 16)}</span>`;
 
@@ -1074,6 +1075,7 @@ class PotPlayerApp {
     }
     const video = el.querySelector("video");
     const dimensions = el.querySelector<HTMLElement>(".dimensions")!;
+    if (item.kind === "audio") dimensions.textContent = item.name.slice(item.name.lastIndexOf(".") + 1).toUpperCase() + " 音频";
     if (video) {
       video.addEventListener("loadedmetadata", () => {
         if (video.videoWidth && video.videoHeight) dimensions.textContent = `${video.videoWidth} × ${video.videoHeight}`;

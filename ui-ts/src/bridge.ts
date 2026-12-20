@@ -38,7 +38,7 @@ export async function pickFolder(): Promise<string | null> {
 
 export async function pickFile(): Promise<string | null> {
   if (!isTauriRuntime()) return null;
-  const selected = await open({ directory: false, multiple: false, title: "选择图片或视频" });
+  const selected = await open({ directory: false, multiple: false, title: "选择图片、视频或音频" });
   return typeof selected === "string" ? selected : null;
 }
 
@@ -101,6 +101,8 @@ export const openDefaultApps = () => invoke<void>("open_default_apps");
 export const getLaunch = () => invoke<{ path: string | null; quick: boolean; smokeMotion?: boolean }>("get_launch");
 export const reveal = () => invoke<void>("reveal");
 export const closeViewer = () => invoke<void>("close_viewer");
+export const setPreviewMode = (enabled: boolean) =>
+  isTauriRuntime() ? invoke<void>("set_preview_mode", { enabled }) : Promise.resolve();
 
 export async function decodeImageData(path: string, thumbnail = false): Promise<{ url: string; dims: string }> {
   const raw = await invoke<ArrayBuffer | number[]>("decode_image", { path, thumbnail });
@@ -164,6 +166,6 @@ export function releaseVideo(id: number): void {
   void invoke("release_video", { id }).catch(console.error);
 }
 
-export function reportFrame(path: string, width: number, height: number, quick: boolean, fallback: boolean): void {
-  if (isTauriRuntime()) void invoke("media_ready", { path, width, height, quick, fallback }).catch(console.error);
+export function reportFrame(path: string, width: number, height: number, quick: boolean, fallback: boolean, audioTime?: number): void {
+  if (isTauriRuntime()) void invoke("media_ready", { path, dimensions: [width, height], quick, fallback, audioTime }).catch(console.error);
 }

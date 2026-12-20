@@ -1,4 +1,4 @@
-//! Let Windows' installed imaging extensions handle HEIF-family stills.
+//! Let Windows' installed imaging extensions handle platform image formats.
 use image::{DynamicImage, RgbaImage};
 use std::{os::windows::ffi::OsStrExt, path::Path};
 use windows::{
@@ -18,7 +18,7 @@ pub fn decode(path: &Path) -> Result<DynamicImage, String> {
     let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     let codec_error = |e: windows::core::Error| {
         format!(
-            "Windows 无法解码照片，请检查 HEIF / HEVC 或 AV1 图像扩展 ({})",
+            "Windows 无法解码图片，请检查是否已安装对应的图像扩展 ({})",
             e.code()
         )
     };

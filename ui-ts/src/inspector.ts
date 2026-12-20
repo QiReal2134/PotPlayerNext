@@ -34,6 +34,10 @@ export class Inspector {
 
     this.name.textContent = this.name.title = item.name;
     this.stage.setAttribute("aria-label", "打开 " + item.name);
+    if (item.kind === "audio") {
+      this.stage.textContent = "点击播放音频";
+      return;
+    }
     // Don't start a full decode for every row during keyboard repeat.
     this.timer = window.setTimeout(() => void this.load(item), 100);
   }
