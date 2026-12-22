@@ -1,8 +1,8 @@
 :root {
-  --radius-pane: 10px;
-  --radius-control: 5px;
-  --radius-row: 4px;
-  --radius-thumb: 3px;
+  --radius-pane: 14px;
+  --radius-control: 8px;
+  --radius-row: 6px;
+  --radius-thumb: 5px;
   --radius-pill: 9999px;
 
   /* Typography */
@@ -14,7 +14,7 @@
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --dur-ui: 180ms;
+  --dur-ui: 120ms;
 
   /* A single blue accent for actions, selection and keyboard focus. */
   color-scheme: light;
@@ -22,7 +22,7 @@
   --sidebar: #f5f6f8;
   --surface-raised: var(--canvas);
   --surface-hover: #f0f2f5;
-  --surface-selected: #e2ecff;
+  --surface-selected: #e5eeff;
   --input-bg: var(--canvas);
   --badge-bg: #f3f4f7;
   --thumb-bg: #eef0f4;
@@ -32,12 +32,13 @@
   --ink: #191c23;
   --ink-secondary: #343b47;
   --ink-muted: #525b69;
-  --border: #e7e9ee;
+  --border: #e4e7ee;
   --border-strong: #c9cdd5;
 
   --accent: #2457db;
   --accent-hover: #214dcc;
   --accent-ink: #fdfdfe;
+  --shadow-dialog: 0 14px 46px rgb(19 32 64 / 16%), 0 2px 7px rgb(19 32 64 / 6%);
   --swatch: transparent;
 }
 
@@ -59,6 +60,7 @@
   --accent: #9abaff;
   --accent-hover: #a1bbff;
   --accent-ink: #0c1936;
+  --shadow-dialog: 0 16px 52px rgb(5 9 19 / 38%);
 }
 
 /* Tint the workspace, never the media. Preset identifiers match saved preferences. */

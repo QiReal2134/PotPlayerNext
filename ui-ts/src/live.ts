@@ -159,7 +159,7 @@ export class LivePlayer {
   }
 
   release(): void {
-    this.stop();
+    if (this.video) this.stop();
     this.photo = this.motion = this.item = undefined;
     this.bar.hidden = this.error.hidden = true;
   }

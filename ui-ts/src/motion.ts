@@ -13,6 +13,7 @@ const ascii = new TextDecoder("latin1");
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const typeAt = (b: Uint8Array, n: number) => ascii.decode(b.subarray(n, n + 4));
 const stem = (path: string) => path.slice(0, path.lastIndexOf(".")).toLowerCase();
+const noCompanions: readonly MediaItem[] = Object.freeze([]);
 
 // Use the full relative/absolute path. Ambiguous browser selections must not
 // silently pair photos with an arbitrary video. Keep the original video entry.
@@ -24,10 +25,15 @@ export function indexCompanions(items: MediaItem[]): void {
     videos.set(key, videos.has(key) ? null : item);
   }
   for (const item of items) {
-    if (!motionPhoto.test(item.name)) continue;
+    if (item.kind !== "image" || !motionPhoto.test(item.name)) continue;
+    if (!videos.size) {
+      item.companions = noCompanions;
+      continue;
+    }
     const base = stem(item.path);
-    item.companions = [videos.get(base + ".mov"), videos.get(base + ".mp4")]
-      .filter((v): v is MediaItem => !!v);
+    const mov = videos.get(base + ".mov");
+    const mp4 = videos.get(base + ".mp4");
+    item.companions = mov ? (mp4 ? [mov, mp4] : [mov]) : mp4 ? [mp4] : noCompanions;
   }
 }
 

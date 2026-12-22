@@ -1,6 +1,7 @@
 import { mediaUrl, reportFrame, isTauriRuntime, decodeImage, prepareVideo, releaseVideo, setPreviewMode, closeViewer } from "./bridge";
 import type { MediaItem, PlaybackOptions } from "./types";
 import { LivePlayer, nextJob } from "./live";
+import { fmtTime } from "./logic";
 
 const paths = {
   prev: "M15 5l-7 7 7 7",
@@ -30,16 +31,12 @@ function button(act: keyof typeof paths, label: string, key = ""): string {
 }
 
 function updateButton(btn: HTMLButtonElement, icon: keyof typeof paths, label: string, key: string): void {
+  const title = key ? `${label} (${key})` : label;
+  if (btn.dataset.icon === icon && btn.title === title) return;
+  btn.dataset.icon = icon;
   btn.innerHTML = glyph(icon);
   btn.setAttribute("aria-label", label);
-  btn.title = key ? `${label} (${key})` : label;
-}
-
-export function fmtTime(seconds: number): string {
-  const s = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-  const two = (n: number) => String(n).padStart(2, "0");
-  const hours = Math.floor(s / 3600);
-  return `${hours ? hours + ":" : ""}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+  btn.title = title;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -76,11 +73,14 @@ export class PreviewController {
   private holdKey = "";
   private speeding = false;
   private transformRaf = 0;
+  private seekRaf = 0;
+  private seekTarget?: number;
   private stageW = 0;
   private stageH = 0;
   private mediaW = 0;
   private mediaH = 0;
-  private preloaders: HTMLImageElement[] = [];
+  private readonly preloaders = new Map<MediaItem, HTMLImageElement>();
+  private preloadRaf = 0;
 
   constructor(container: HTMLElement, private options: PlaybackOptions,
               private isStandalone: () => boolean, private onClose: (item: MediaItem) => void) {
@@ -258,6 +258,7 @@ export class PreviewController {
       media.addEventListener("timeupdate", onProgress);
     } else {
       media.addEventListener(media instanceof HTMLVideoElement ? "loadedmetadata" : "load", () => {
+        if (media !== this.media) return;
         this.measureLayout();
         this.applyTransform();
       });
@@ -276,33 +277,44 @@ export class PreviewController {
     }
     if (media instanceof HTMLImageElement) void this.live.attach(media, item, this.quick, this.smokeMotion);
     media.src = mediaUrl(item);
+    // Transfer the load to the visible element before detaching the preload.
+    this.clearPreloaders();
     this.setZoom(1);
     this.wake();
   }
 
   private preloadAdjacent(index: number): void {
-    this.clearPreloaders();
-    if (this.items.length <= 1) return;
-    for (const offset of [1, -1]) {
-      const neighbor = this.items[index + offset];
-      if (!neighbor || neighbor.kind !== "image") continue;
-      const img = new Image();
-      img.decoding = "async";
-      img.src = mediaUrl(neighbor);
-      this.preloaders.push(img);
-    }
+    if (this.items.length <= 1 || this.preloadRaf) return;
+    this.preloadRaf = requestAnimationFrame(() => {
+      this.preloadRaf = 0;
+      for (const offset of [1, -1]) {
+        const neighbor = this.items[index + offset];
+        if (!neighbor || neighbor.kind !== "image" || neighbor.bytes > (16 << 20) ||
+            !/\.(?:jpe?g|png|webp|bmp|avif|gif)$/i.test(neighbor.name) ||
+            this.preloaders.has(neighbor)) continue;
+        const img = new Image();
+        img.decoding = "async";
+        img.fetchPriority = "low";
+        img.src = mediaUrl(neighbor);
+        this.preloaders.set(neighbor, img);
+      }
+    });
   }
 
   private clearPreloaders(): void {
-    for (const img of this.preloaders) img.src = "";
-    this.preloaders.length = 0;
+    cancelAnimationFrame(this.preloadRaf);
+    this.preloadRaf = 0;
+    for (const img of this.preloaders.values()) img.removeAttribute("src");
+    this.preloaders.clear();
   }
 
   private release(): void {
     this.live.release();
     this.endHold();
     this.stopDrag();
-    this.clearPreloaders();
+    cancelAnimationFrame(this.seekRaf);
+    this.seekRaf = 0;
+    this.seekTarget = undefined;
     if (this.transformRaf) {
       cancelAnimationFrame(this.transformRaf);
       this.transformRaf = 0;
@@ -310,6 +322,7 @@ export class PreviewController {
     this.mediaW = 0;
     this.mediaH = 0;
     const video = this.player;
+    if (this.media instanceof HTMLImageElement) this.media.removeAttribute("src");
     this.media = null;
     if (video) {
       video.pause();
@@ -334,6 +347,7 @@ export class PreviewController {
       return;
     }
     this.release();
+    this.clearPreloaders();
     this.items = [];
     this.index = -1;
     this.root.classList.remove("open", "idle", "quick");
@@ -387,10 +401,12 @@ export class PreviewController {
     this.seek.addEventListener("input", () => {
       const video = this.player;
       if (video && Number.isFinite(video.duration)) {
-        video.currentTime = this.seek.valueAsNumber / 10000 * video.duration;
+        this.seekTarget = this.seek.valueAsNumber / 10000 * video.duration;
         this.syncProgress();
+        if (!this.seekRaf) this.seekRaf = requestAnimationFrame(() => this.flushSeek());
       }
     });
+    this.seek.addEventListener("change", () => this.flushSeek());
     this.volume.addEventListener("input", () => {
       this.muted = false;
       this.syncVolume();
@@ -569,19 +585,32 @@ export class PreviewController {
   private seekBy(delta: number): void {
     const video = this.player;
     if (!video || !Number.isFinite(video.duration)) return;
-    video.currentTime = clamp(video.currentTime + delta, 0, video.duration);
+    this.seekTarget = clamp((this.seekTarget ?? video.currentTime) + delta, 0, video.duration);
+    this.flushSeek();
     this.syncProgress();
+  }
+
+  private flushSeek(): void {
+    cancelAnimationFrame(this.seekRaf);
+    this.seekRaf = 0;
+    const video = this.player;
+    if (video && this.seekTarget !== undefined) video.currentTime = this.seekTarget;
+    this.seekTarget = undefined;
   }
 
   private syncProgress(): void {
     const video = this.player;
     if (!video) return;
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    const ratio = duration > 0 ? video.currentTime / duration : 0;
-    this.seek.valueAsNumber = Math.round(ratio * 10000);
-    this.seek.style.setProperty("--played", ratio * 100 + "%");
-    this.time.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(duration)}`;
-    this.seek.setAttribute("aria-valuetext", this.time.textContent);
+    const position = this.seekTarget ?? video.currentTime;
+    const value = duration > 0 ? Math.round(position / duration * 10000) : 0;
+    if (this.seek.valueAsNumber !== value) this.seek.valueAsNumber = value;
+    this.seek.style.setProperty("--played", value / 100 + "%");
+    const label = `${fmtTime(position)} / ${fmtTime(duration)}`;
+    if (this.time.textContent !== label) {
+      this.time.textContent = label;
+      this.seek.setAttribute("aria-valuetext", label);
+    }
   }
 
   private toggleFullscreen(): void {

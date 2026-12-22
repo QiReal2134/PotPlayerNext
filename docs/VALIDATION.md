@@ -11,6 +11,66 @@
 
 离线 MSI 检查不是安装。升级、双击、物理输入、高 DPI、性能和干净机器部署仍应在独立 Windows 测试机验证。
 
+### 可选界面回归与浏览器计时
+
+Windows 上使用已安装的 Edge。测试在独立配置下读取本地生产构建，不启动 HTTP 服务。Playwright 仅供测试，可通过 `PW_CORE` 指定已有的 `playwright-core` 目录。以下示例将它单独安装在 `artifacts` 中。
+
+```powershell
+npm.cmd install --prefix ./artifacts/browser-tests --no-save --no-package-lock --no-audit --no-fund playwright-core@1.62.1
+$env:PW_CORE = (Resolve-Path ./artifacts/browser-tests/node_modules/playwright-core).Path
+Push-Location ui-ts
+try {
+    npm.cmd ci
+    npm.cmd run build
+    npm.cmd run test:ui
+    $env:PPN_TOUCH = '1'
+    try { npm.cmd run test:ui } finally { Remove-Item Env:PPN_TOUCH }
+    $env:PPN_ROUNDS = '20'
+    npm.cmd run bench:ui -- dist ../artifacts/browser-results.json
+} finally { Pop-Location }
+```
+
+`test:ui` 覆盖 320–1440 CSS 像素宽度、四种布局、浅色和深色文字对比度、高对比度开关、中文输入法合成事件、后台排序、连续导入、键盘与虚拟滚动。设置 `PPN_TOUCH=1` 可在 125% 设备缩放下模拟触控，检查常用按钮、筛选和进度条的触控尺寸。测试会生成带已知颜色的 WebM，核对跨页和切换布局后的缩略图像素。若将 `PPN_VIDEO_FIXTURE` 设为可由 Edge 播放的本地视频绝对路径（例如 10 秒 H.264 MP4），还会验证暂停、进度拖动、静音、临时倍速和播放器关闭后的资源释放。
+
+`bench:ui` 接受构建目录和可选的 JSON 输出路径。每轮使用 2 万个音频文件对象和 1000 张 SVG，记录拖放、搜索、下一帧回调、方向键、预览、挂载条目和对象 URL 数量。样本创建、文件选择器和磁盘访问不计入浏览器导入时间。同一次运行会复用浏览器进程。如需单测首次导入，将 `PPN_ROUNDS` 设为 `1`，每次另启 `bench:ui` 并使用不同的输出文件名。桌面目录扫描、原生解码和计时边界另见[性能与界面复查](PERFORMANCE-051.md)。
+
+### 可选桌面版计时
+
+先用 `./scripts/build.ps1 -Publish` 生成 Release 程序。沿用上节的 `PW_CORE`，显示区域需能容纳右侧预览栏。
+
+在 `ui-ts` 目录运行 `npm.cmd run test:launch -- ../artifacts/tauri-app/PotPlayerNext.exe`，验证用命令行直开目录时跳过首页插图，路径不存在时能在首页重新选择目录。这项检查无需 FFmpeg。
+
+回到项目根目录，将 `PPN_FFMPEG` 指向本机可执行文件，用来生成 4000 × 3000 的 JPEG 测试图。
+
+```powershell
+$env:PPN_FFMPEG = (Resolve-Path 'D:\Tools\ffmpeg.exe').Path
+$env:PPN_ROUNDS = '20'
+$env:PPN_BENCH_VIDEO = '1'
+Push-Location ui-ts
+try {
+    npm.cmd run bench:desktop -- ../artifacts/tauri-app/PotPlayerNext.exe ../artifacts/desktop-results.json
+} finally { Pop-Location }
+```
+
+脚本在 `artifacts` 下创建独立目录，生成 21,001 个空 WAV 和 100 份同图 JPEG。它仅连接自己启动的隐藏 WebView2 测试进程，核对截断、搜索命中、选中位置及图片尺寸，结束时清理临时目录。JSON 包含程序和样图的 SHA-256、运行环境、逐次耗时与分位数。轮数范围为 1–30。比较两个版本时，使用同一脚本、机器和窗口尺寸，串行运行并避开编译任务。
+
+`PPN_BENCH_VIDEO=1` 会额外生成含 AAC 音轨的 H.264 和 MPEG-2 视频，分别测量封装转换与强制转码，再检查临时文件是否释放。需要本机 FFmpeg 支持 libx264、mpeg2video 和 AAC。可省略这个变量，只测目录、搜索和图片。
+
+### 视频网格内存
+
+沿用上节的 `PW_CORE` 和 `PPN_FFMPEG`。本测试还需要 PowerShell 7（`pwsh.exe`）。在项目根目录运行以下命令。
+
+```powershell
+Push-Location ui-ts
+try {
+    npm.cmd run bench:grid -- ../artifacts/tauri-app/PotPlayerNext.exe ../artifacts/video-grid.json
+} finally { Pop-Location }
+```
+
+脚本在独立实例中等首页首次内容绘制完成，再等 2 秒，打开 100 份相同的 3 秒 H.264 / AAC 视频。标准列表等待 3 秒，切到影院网格等待 4 秒，随后每秒向下滚动一屏，共 6 次。最后一次滚动后等 4 秒取样，再空闲 60 秒取样。每个阶段都检查可见缩略图是否已挂载画布或有可用视频帧。画布像素另由 `test:ui` 检查。
+
+内存按主程序及其 WebView2 实例各进程的 `PrivateMemorySize64` 求和，单位为 MiB。结果包含 GPU 进程的私有内存，并非独占显存或物理工作集。请在同一机器、显示比例和窗口尺寸下串行比较，避免同时运行多个测试。脚本在检查完成后释放测试目录。
+
 ### 带音轨的视频回退回归
 
 WebView2 有时能读出音轨但无法显示视频，也不会触发错误。用带 AAC 音轨的 MPEG-2 视频验证：普通和快捷模式均须取得 160×128 画面，不能只靠音频进度通过。在仓库根目录配置好 `PPN_FFMPEG` 并发布后运行：

@@ -24,7 +24,7 @@ png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 potplayer_next_rune_preview = { path = "../../native/rune-preview" }
-windows = { version = "0.62", features = ["Win32_Graphics_Imaging", "Win32_System_Com", "Win32_Foundation"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Imaging", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant", "Win32_Foundation"] }
 
 [profile.release]
 lto = "thin"

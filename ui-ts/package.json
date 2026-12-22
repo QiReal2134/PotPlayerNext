@@ -6,6 +6,11 @@
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-strip-types --test tests/logic.test.mjs tests/motion.test.mjs",
+    "test:ui": "node tests/interface.mjs",
+    "test:launch": "node tests/desktop-launch.mjs",
+    "bench:ui": "node tests/performance.mjs",
+    "bench:desktop": "node tests/desktop.mjs",
+    "bench:grid": "node tests/video-grid.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

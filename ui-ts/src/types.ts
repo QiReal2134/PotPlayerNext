@@ -11,7 +11,7 @@ export interface MediaItem {
   objectUrl?: string;
   file?: File;
   /** Undefined for a standalone open; [] means no matching sibling in the library. */
-  companions?: MediaItem[];
+  companions?: readonly MediaItem[];
 }
 
 export interface ScanResult {

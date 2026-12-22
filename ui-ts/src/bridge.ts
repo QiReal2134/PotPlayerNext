@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { embeddedClip, motionPhoto, validCompanion, type Clip, type Motion, type Source } from "./motion";
-import { DEFAULT_OPTIONS, type MediaItem, type PlaybackOptions, type ScanResult } from "./types";
+import { DEFAULT_OPTIONS, type MediaItem, type MediaKind, type PlaybackOptions, type ScanResult } from "./types";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -9,6 +9,9 @@ export function isTauriRuntime(): boolean {
 
 export function mediaUrl(item: MediaItem): string {
   if (item.objectUrl) return item.objectUrl;
+  // A browser library can contain thousands of files. Materialize only the
+  // sources a visible row, the inspector or the viewer actually consumes.
+  if (item.file) return item.objectUrl = URL.createObjectURL(item.file);
   if (isTauriRuntime()) return convertFileSrc(item.path);
   return item.path;
 }
@@ -22,7 +25,12 @@ export async function scanDirectory(folder: string): Promise<ScanResult> {
       error: "浏览器预览模式请点击「打开文件夹」或拖入本地文件。",
     };
   }
-  return invoke<ScanResult>("scan_directory", { folder });
+  const result = await invoke<Omit<ScanResult, "items"> & {
+    prefix: string;
+    items: [string, MediaKind, number][];
+  }>("scan_directory", { folder });
+  const { prefix, items, ...status } = result;
+  return { ...status, items: items.map(([name, kind, bytes]) => ({ path: prefix + name, name, kind, bytes })) };
 }
 
 export async function probeMediaFile(path: string): Promise<MediaItem | null> {
@@ -98,14 +106,27 @@ export async function saveSettings(patch: Partial<PlaybackOptions>): Promise<Pla
 }
 
 export const openDefaultApps = () => invoke<void>("open_default_apps");
-export const getLaunch = () => invoke<{ path: string | null; quick: boolean; smokeMotion?: boolean }>("get_launch");
+export type Launch = {
+  path: string | null;
+  quick: boolean;
+  item: MediaItem | null;
+  error: string | null;
+  smokeMotion: boolean;
+  smokeMedia: boolean;
+};
+let smokeMedia = false;
+export async function getLaunch(): Promise<Launch> {
+  const launch = await invoke<Launch>("get_launch");
+  smokeMedia = launch.smokeMedia;
+  return launch;
+}
 export const reveal = () => invoke<void>("reveal");
 export const closeViewer = () => invoke<void>("close_viewer");
 export const setPreviewMode = (enabled: boolean) =>
   isTauriRuntime() ? invoke<void>("set_preview_mode", { enabled }) : Promise.resolve();
 
-export async function decodeImageData(path: string, thumbnail = false): Promise<{ url: string; dims: string }> {
-  const raw = await invoke<ArrayBuffer | number[]>("decode_image", { path, thumbnail });
+export async function decodeImageData(path: string, size: "thumbnail" | "inspector" | "viewer") {
+  const raw = await invoke<ArrayBuffer | number[]>("decode_image", { path, size });
   const bytes = raw instanceof ArrayBuffer
     ? new Uint8Array(raw)
     : ArrayBuffer.isView(raw)
@@ -113,13 +134,14 @@ export async function decodeImageData(path: string, thumbnail = false): Promise<
       : new Uint8Array(raw);
   if (bytes.byteLength < 8) throw new Error("解码结果无效");
   const info = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const dims = info.getUint32(0, true) + " × " + info.getUint32(4, true);
+  const width = info.getUint32(0, true);
+  const height = info.getUint32(4, true);
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes.buffer as ArrayBuffer, bytes.byteOffset + 8, bytes.byteLength - 8)], { type: "image/png" }));
-  return { url, dims };
+  return { url, width, height, dims: width + " × " + height };
 }
 
-export async function decodeImage(path: string, thumbnail = false): Promise<string> {
-  const { url } = await decodeImageData(path, thumbnail);
+export async function decodeImage(path: string): Promise<string> {
+  const { url } = await decodeImageData(path, "viewer");
   return url;
 }
 
@@ -167,5 +189,5 @@ export function releaseVideo(id: number): void {
 }
 
 export function reportFrame(path: string, width: number, height: number, quick: boolean, fallback: boolean, audioTime?: number): void {
-  if (isTauriRuntime()) void invoke("media_ready", { path, dimensions: [width, height], quick, fallback, audioTime }).catch(console.error);
+  if (smokeMedia) void invoke("media_ready", { path, dimensions: [width, height], quick, fallback, audioTime }).catch(console.error);
 }

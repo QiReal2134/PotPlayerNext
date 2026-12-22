@@ -18,6 +18,7 @@ use tempfile::TempPath;
 
 const MAX_CACHE_BYTES: usize = 32 << 20;
 const MAX_CACHE_ENTRY_BYTES: usize = 8 << 20;
+const MAX_CACHE_ENTRIES: usize = 1024;
 const MAX_CONCURRENT_DECODES: usize = 4;
 const MAX_FFMPEG_DIAGNOSTICS_BYTES: usize = 64 << 10;
 
@@ -50,13 +51,31 @@ fn acquire_decode_permit() -> DecodePermit {
     DecodePermit(gate)
 }
 
+#[derive(Debug, Hash, Eq, PartialEq, Ord, PartialOrd, Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RasterSize {
+    Thumbnail,
+    Inspector,
+    Viewer,
+}
+
+impl RasterSize {
+    fn edge(self) -> u32 {
+        match self {
+            Self::Thumbnail => 192,
+            Self::Inspector => 1280,
+            Self::Viewer => 2560,
+        }
+    }
+}
+
 #[derive(Hash, Eq, PartialEq, Ord, PartialOrd, Clone)]
 struct CacheKey {
-    path: String,
+    path: PathBuf,
     len: u64,
     modified_secs: u64,
     modified_nanos: u32,
-    thumbnail: bool,
+    size: RasterSize,
 }
 
 #[derive(Default)]
@@ -91,11 +110,10 @@ impl ImageCache {
             self.order.remove(&(old_tick, key.clone()));
             self.total_bytes = self.total_bytes.saturating_sub(old.len());
         }
-        while self.total_bytes + size > MAX_CACHE_BYTES {
-            let Some((oldest_tick, oldest_key)) = self.order.iter().next().cloned() else {
+        while self.total_bytes + size > MAX_CACHE_BYTES || self.entries.len() >= MAX_CACHE_ENTRIES {
+            let Some((_, oldest_key)) = self.order.pop_first() else {
                 break;
             };
-            self.order.remove(&(oldest_tick, oldest_key.clone()));
             if let Some((_, evicted)) = self.entries.remove(&oldest_key) {
                 self.total_bytes = self.total_bytes.saturating_sub(evicted.len());
             }
@@ -112,26 +130,18 @@ fn image_cache() -> &'static Mutex<ImageCache> {
     CACHE.get_or_init(|| Mutex::new(ImageCache::default()))
 }
 
-fn cache_key(path: &Path, thumbnail: bool) -> Option<CacheKey> {
+fn cache_key(path: &Path, size: RasterSize) -> Option<CacheKey> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.is_file() {
         return None;
     }
-    let modified = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .unwrap_or_default();
+    let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     Some(CacheKey {
-        path: path
-            .canonicalize()
-            .unwrap_or_else(|_| path.to_path_buf())
-            .to_string_lossy()
-            .into_owned(),
+        path: path.canonicalize().unwrap_or_else(|_| path.to_path_buf()),
         len: meta.len(),
         modified_secs: modified.as_secs(),
         modified_nanos: modified.subsec_nanos(),
-        thumbnail,
+        size,
     })
 }
 
@@ -255,16 +265,53 @@ pub fn quick_rune_image(path: &Path) -> Option<potplayer_next_rune_preview::Pict
 }
 
 pub fn raster(path: &Path, thumb: bool) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(if thumb { 32 * 1024 } else { 256 * 1024 });
-    encode_into(read_image(path)?, thumb, &mut out)?;
-    Ok(out)
+    let size = if thumb {
+        RasterSize::Thumbnail
+    } else {
+        RasterSize::Viewer
+    };
+    render_raster(path, size, false)
 }
 
-fn encode_into(mut img: DynamicImage, thumb: bool, out: &mut Vec<u8>) -> Result<(), String> {
+fn sized_image(path: &Path, size: RasterSize) -> Result<(DynamicImage, u32, u32), String> {
+    // WIC can downsample JPEG during decode. Keep full viewer decoding, budget
+    // checks, exotic formats and fallback handling on the regular path.
+    #[cfg(windows)]
+    if size != RasterSize::Viewer
+        && path
+            .extension()
+            .and_then(|x| x.to_str())
+            .is_some_and(|ext| {
+                matches!(
+                    ext.to_ascii_lowercase().as_str(),
+                    "jpg" | "jpeg" | "jfif" | "jpe"
+                )
+            })
+        && std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file())
+        && let Ok(scaled) = crate::wic::scaled_jpeg(path, size.edge())
+    {
+        return Ok(scaled);
+    }
+    let mut img = read_image(path)?;
     let (w, h) = (img.width(), img.height());
-    let edge = if thumb { 192 } else { 2560 };
+    let edge = size.edge();
     if w.max(h) > edge {
         img = img.thumbnail(edge, edge);
+    }
+    Ok((img, w, h))
+}
+
+fn render_raster(path: &Path, size: RasterSize, with_header: bool) -> Result<Vec<u8>, String> {
+    let (mut img, w, h) = sized_image(path, size)?;
+    let mut out = Vec::with_capacity(if size == RasterSize::Thumbnail {
+        32 << 10
+    } else {
+        256 << 10
+    });
+    if with_header {
+        // Never expose the dimensions of a scaled intermediate as the original size.
+        out.extend_from_slice(&w.to_le_bytes());
+        out.extend_from_slice(&h.to_le_bytes());
     }
     if matches!(
         img,
@@ -273,15 +320,17 @@ fn encode_into(mut img: DynamicImage, thumb: bool, out: &mut Vec<u8>) -> Result<
         img = DynamicImage::ImageRgba8(img.to_rgba8());
     }
     // Fast compression + NoFilter is 5-15x faster than Adaptive+Default for local IPC.
-    let encoder = PngEncoder::new_with_quality(out, CompressionType::Fast, FilterType::NoFilter);
-    img.write_with_encoder(encoder).map_err(|e| e.to_string())
+    let encoder =
+        PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::NoFilter);
+    img.write_with_encoder(encoder).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 #[tauri::command]
 pub async fn decode_image(
     app: tauri::AppHandle,
     path: String,
-    thumbnail: bool,
+    size: RasterSize,
 ) -> Result<tauri::ipc::Response, String> {
     let path = std::path::absolute(path).map_err(|e| e.to_string())?;
     if !app.asset_protocol_scope().is_allowed(&path) {
@@ -289,25 +338,21 @@ pub async fn decode_image(
     }
     super::worker(move || {
         let p = path.as_path();
-        let key = cache_key(p, thumbnail);
-        if let Some(k) = &key
-            && let Ok(mut cache) = image_cache().lock()
-            && let Some(hit) = cache.get(k)
-        {
+        let key = cache_key(p, size);
+        let hit = key.as_ref().and_then(|k| image_cache().lock().ok()?.get(k));
+        // Copy IPC bytes outside the shared LRU lock.
+        if let Some(hit) = hit {
             return Ok(tauri::ipc::Response::new(hit.to_vec()));
         }
         let _permit = acquire_decode_permit();
-        let img = read_image(p)?;
-        // Header carries original dimensions even when only a 192px thumbnail is returned.
-        let mut payload = Vec::with_capacity(if thumbnail { 32 * 1024 } else { 256 * 1024 });
-        payload.extend_from_slice(&img.width().to_le_bytes());
-        payload.extend_from_slice(&img.height().to_le_bytes());
-        encode_into(img, thumbnail, &mut payload)?;
+        let payload = render_raster(p, size, true)?;
         if let Some(k) = key
             && payload.len() <= MAX_CACHE_ENTRY_BYTES
-            && let Ok(mut cache) = image_cache().lock()
         {
-            cache.insert(k, Arc::from(payload.as_slice()));
+            let data = Arc::from(payload.as_slice());
+            if let Ok(mut cache) = image_cache().lock() {
+                cache.insert(k, data);
+            }
         }
         Ok(tauri::ipc::Response::new(payload))
     })
@@ -353,7 +398,7 @@ impl Drop for Job {
     }
 }
 
-pub fn cleanup_stale_temps() {
+fn cleanup_stale_temps() {
     let cutoff = Duration::from_secs(3600);
     let now = SystemTime::now();
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
@@ -414,6 +459,19 @@ fn join_ffmpeg_stderr(reader: Option<std::thread::JoinHandle<Vec<u8>>>) -> Strin
         .and_then(|reader| reader.join().ok())
         .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
         .unwrap_or_default()
+}
+
+#[cfg(windows)]
+fn wait_for_converter(process: &std::os::windows::io::OwnedHandle) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::{
+        Foundation::{HANDLE, WAIT_FAILED},
+        System::Threading::WaitForSingleObject,
+    };
+    // SAFETY: the duplicate handle stays alive for the entire wait. Cancellation
+    // can close the Child on another thread without invalidating this handle.
+    // Wake on process exit or after 50 ms to recheck the time and byte limits.
+    unsafe { WaitForSingleObject(HANDLE(process.as_raw_handle()), 50) != WAIT_FAILED }
 }
 
 fn convert(
@@ -506,6 +564,11 @@ fn convert(
             .spawn()
             .map_err(|e| e.to_string())?;
         let mut stderr_reader = spawned.stderr.take().map(drain_ffmpeg_stderr);
+        #[cfg(windows)]
+        let completion = {
+            use std::os::windows::io::AsHandle;
+            spawned.as_handle().try_clone_to_owned().ok()
+        };
         {
             let mut guard = child_slot.lock().unwrap_or_else(|e| e.into_inner());
             *guard = Some(spawned);
@@ -557,6 +620,10 @@ fn convert(
                     break;
                 }
                 Ok(None) => {
+                    #[cfg(windows)]
+                    if completion.as_ref().is_some_and(wait_for_converter) {
+                        continue;
+                    }
                     std::thread::sleep(Duration::from_millis(poll_ms));
                     poll_ms = (poll_ms + 10).min(50);
                 }
@@ -582,6 +649,11 @@ pub async fn prepare_video(
     if !app.asset_protocol_scope().is_allowed(&abs) {
         return Err("文件未在当前窗口打开".into());
     }
+    // Opening a photo or natively playable movie should not scan the temp directory.
+    static CLEANUP: std::sync::Once = std::sync::Once::new();
+    CLEANUP.call_once(|| {
+        let _ = std::thread::Builder::new().spawn(cleanup_stale_temps);
+    });
     let cancel = Arc::new(AtomicBool::new(false));
     let child = Arc::new(Mutex::new(None));
     let old = {
@@ -734,6 +806,59 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn inspector_preserves_orientation_dimensions_and_distinct_cache_keys() {
+        let root = tempfile::tempdir().unwrap();
+        for ext in ["jpg", "png"] {
+            let path = root.path().join(format!("预览-中文-#.{ext}"));
+            image::RgbImage::from_pixel(1600, 800, image::Rgb([26, 120, 222]))
+                .save(&path)
+                .unwrap();
+            let mut cache = ImageCache::default();
+            for (size, expected) in [
+                (RasterSize::Thumbnail, (192, 96)),
+                (RasterSize::Inspector, (1280, 640)),
+                (RasterSize::Viewer, (1600, 800)),
+            ] {
+                let key = cache_key(&path, size).unwrap();
+                assert!(cache.get(&key).is_none());
+                let payload = render_raster(&path, size, true).unwrap();
+                assert_eq!(payload[0..4], 1600u32.to_le_bytes());
+                assert_eq!(payload[4..8], 800u32.to_le_bytes());
+                let decoded = image::load_from_memory(&payload[8..]).unwrap().to_rgb8();
+                assert_eq!(decoded.dimensions(), expected);
+                assert!(decoded.get_pixel(0, 0)[2] > 210);
+                cache.insert(key, Arc::from(payload));
+            }
+            std::fs::write(&path, b"new bytes").unwrap();
+            assert!(
+                cache
+                    .get(&cache_key(&path, RasterSize::Inspector).unwrap())
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn tiny_entries_respect_the_lru_count_limit() {
+        let mut cache = ImageCache::default();
+        let key = |id: usize| CacheKey {
+            path: format!("{id}.png").into(),
+            len: 5,
+            modified_secs: 1,
+            modified_nanos: 0,
+            size: RasterSize::Thumbnail,
+        };
+        for i in 0..MAX_CACHE_ENTRIES {
+            cache.insert(key(i), Arc::from([0u8; 8]));
+        }
+        assert!(cache.get(&key(0)).is_some());
+        cache.insert(key(MAX_CACHE_ENTRIES), Arc::from([1u8; 8]));
+        assert!(cache.get(&key(1)).is_none());
+        assert_eq!(cache.order.len(), MAX_CACHE_ENTRIES);
+        assert_eq!(cache.total_bytes, MAX_CACHE_ENTRIES * 8);
+    }
     #[test]
     fn right_origin_tga_is_not_mirrored_twice() {
         let root = tempfile::tempdir().unwrap();
@@ -805,11 +930,11 @@ mod tests {
     fn image_cache_hits_and_evicts_oldest() {
         let mut cache = ImageCache::default();
         let make_key = |name: &str| CacheKey {
-            path: name.to_string(),
+            path: name.into(),
             len: 100,
             modified_secs: 1,
             modified_nanos: 0,
-            thumbnail: true,
+            size: RasterSize::Thumbnail,
         };
         let k1 = make_key("a.png");
         let k2 = make_key("b.png");

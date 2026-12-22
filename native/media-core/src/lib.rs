@@ -29,6 +29,18 @@ pub struct ScanResult {
     pub error: Option<String>,
 }
 
+/// Flat folder listing used by the desktop bridge. File paths share a prefix,
+/// so transfer it once and keep the existing C ABI's expanded representation.
+#[derive(Debug, Default, Serialize)]
+pub struct Catalog {
+    pub prefix: String,
+    /// File name, kind and byte length, in display order.
+    pub items: Vec<(String, &'static str, u64)>,
+    pub skipped: usize,
+    pub truncated: bool,
+    pub error: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FormatManifest<'a> {
@@ -101,23 +113,52 @@ pub fn scan_folder(folder: &Path) -> ScanResult {
     scan_folder_with_limit(folder, MAX_ITEMS)
 }
 
+pub fn scan_catalog(folder: &Path) -> Catalog {
+    catalog_with_limit(folder, MAX_ITEMS)
+}
+
 fn folder_prefix(folder: &Path) -> Option<String> {
     let raw = folder.to_str()?;
     let mut prefix = String::with_capacity(raw.len() + 1);
     prefix.push_str(raw);
-    if !prefix.is_empty() && !prefix.ends_with(['\\', '/']) {
+    if !prefix.is_empty() && !prefix.ends_with(std::path::is_separator) {
         prefix.push(std::path::MAIN_SEPARATOR);
     }
     Some(prefix)
 }
 
 fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
+    let catalog = catalog_with_limit(folder, limit);
+    ScanResult {
+        items: catalog
+            .items
+            .into_iter()
+            .map(|(name, kind, bytes)| {
+                let mut path = String::with_capacity(catalog.prefix.len() + name.len());
+                path.push_str(&catalog.prefix);
+                path.push_str(&name);
+                MediaItem {
+                    path,
+                    name,
+                    kind,
+                    bytes,
+                }
+            })
+            .collect(),
+        skipped: catalog.skipped,
+        truncated: catalog.truncated,
+        error: catalog.error,
+    }
+}
+
+fn catalog_with_limit(folder: &Path, limit: usize) -> Catalog {
     let limit = limit.min(MAX_ITEMS);
-    let mut result = ScanResult::default();
+    let mut result = Catalog::default();
     let Some(prefix) = folder_prefix(folder) else {
         result.error = Some("Path is not UTF-8".into());
         return result;
     };
+    result.prefix = prefix;
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) => {
@@ -166,33 +207,19 @@ fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
             result.truncated = true;
             break;
         }
-        let Some(name_str) = name.to_str() else {
+        let Ok(name) = name.into_string() else {
             result.skipped += 1;
             continue;
         };
-        let name = name_str.to_owned();
         let sort_key = if name.is_ascii() {
             name.to_ascii_lowercase()
         } else {
             name.to_lowercase()
         };
-        let mut path = String::with_capacity(prefix.len() + name.len());
-        path.push_str(&prefix);
-        path.push_str(&name);
-        included.push((
-            sort_key,
-            MediaItem {
-                name,
-                path,
-                kind,
-                bytes: metadata.len(),
-            },
-        ));
+        included.push((sort_key, (name, kind, metadata.len())));
     }
     included.sort_unstable_by(|(left_key, left), (right_key, right)| {
-        left_key
-            .cmp(right_key)
-            .then_with(|| left.name.cmp(&right.name))
+        left_key.cmp(right_key).then_with(|| left.0.cmp(&right.0))
     });
     result.items = included.into_iter().map(|(_, item)| item).collect();
     result
@@ -201,36 +228,45 @@ fn scan_folder_with_limit(folder: &Path, limit: usize) -> ScanResult {
 /// Inspect one file without enumerating its parent directory (Explorer quick preview).
 pub fn probe_file(path: &Path) -> ScanResult {
     let mut result = ScanResult::default();
+    // Keep the file-only ABI's validation order. An unsupported extension
+    // should not cause a filesystem access, including on a remote share.
     let Some(kind) = media_kind(path) else {
         result.error = Some("Unsupported media extension".into());
         return result;
     };
-    let Some(path_str) = path.to_str() else {
-        result.error = Some("Path is not UTF-8".into());
-        return result;
-    };
-    let name = match path.file_name() {
-        Some(n) => match n.to_str() {
-            Some(s) => s.to_owned(),
-            None => {
-                result.error = Some("Path is not UTF-8".into());
-                return result;
-            }
-        },
-        None => String::new(),
-    };
-    // As in directory scans, never resolve a symlink/reparse-point target for quick preview.
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() => result.items.push(MediaItem {
-            path: path_str.to_owned(),
-            name,
-            kind,
-            bytes: metadata.len(),
-        }),
-        Ok(_) => result.error = Some("Path is not a file".into()),
-        Err(error) => result.error = Some(error.to_string()),
+    match inspect_entry(path, Some(kind)) {
+        Ok(Some(item)) => result.items.push(item),
+        Ok(None) => result.error = Some("Path is not a file".into()),
+        Err(error) => result.error = Some(error),
     }
     result
+}
+
+/// Distinguish directories from files with one non-following metadata read.
+pub fn probe_path(path: &Path) -> Result<Option<MediaItem>, String> {
+    inspect_entry(path, media_kind(path))
+}
+
+fn inspect_entry(path: &Path, kind: Option<&'static str>) -> Result<Option<MediaItem>, String> {
+    let path_str = path.to_str().ok_or("Path is not UTF-8")?;
+    let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if metadata.is_dir() {
+        return Ok(None);
+    }
+    if !metadata.is_file() {
+        return Err("Path is not a file".into());
+    }
+    let kind = kind.ok_or("Unsupported media extension")?;
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Path is not UTF-8")?;
+    Ok(Some(MediaItem {
+        path: path_str.to_owned(),
+        name: name.to_owned(),
+        kind,
+        bytes: metadata.len(),
+    }))
 }
 
 /// # Safety
@@ -429,6 +465,38 @@ mod tests {
     }
 
     #[test]
+    fn compact_catalog_matches_full_paths_and_single_file_probes() {
+        let dir = test_directory("catalog");
+        fs::create_dir_all(dir.join("folder.mp4")).unwrap();
+        for name in [
+            "a&b #1.jpg",
+            "旅途.MOV",
+            "片段 %1.wav",
+            "photo.HEIC",
+            "other.txt",
+        ] {
+            fs::write(dir.join(name), name.as_bytes()).unwrap();
+        }
+        assert_eq!(probe_path(&dir.join("folder.mp4")).unwrap(), None);
+        let catalog = scan_catalog(&dir);
+        let expanded = scan_folder(&dir);
+        assert_eq!(catalog.items.len(), 4);
+        assert!(catalog.error.is_none() && !catalog.truncated);
+        assert!(catalog_with_limit(&dir, 3).truncated);
+        for ((name, kind, bytes), full) in catalog.items.iter().zip(&expanded.items) {
+            assert_eq!(format!("{}{}", catalog.prefix, name), full.path);
+            assert_eq!((*kind, *bytes), (full.kind, full.bytes));
+            assert_eq!(probe_path(&dir.join(name)).unwrap().as_ref(), Some(full));
+        }
+        let json = serde_json::to_value(&catalog).unwrap();
+        assert_eq!(
+            json["items"][0],
+            serde_json::json!(["a&b #1.jpg", "image", 10])
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn media_named_directories_are_not_catalog_items_and_zero_limit_is_bounded() {
         let dir = test_directory("types");
         fs::create_dir_all(dir.join("directory.jpg")).unwrap();
@@ -582,7 +650,10 @@ mod tests {
 
     #[test]
     fn probe_rejects_non_media_and_missing_files() {
-        assert!(probe_file(Path::new("notes.txt")).error.is_some());
+        assert_eq!(
+            probe_file(Path::new("notes.txt")).error.as_deref(),
+            Some("Unsupported media extension")
+        );
         let missing = std::env::temp_dir().join(format!("ppn-missing-{}.jpg", std::process::id()));
         assert!(probe_file(&missing).error.is_some());
     }

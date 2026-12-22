@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { effectiveStyle, itemIndex, SettingsQueue, windowRange } from "../src/logic.ts";
+import { effectiveStyle, itemIndex, SettingsQueue, useOriginalJpeg, windowRange } from "../src/logic.ts";
 import { DEFAULT_OPTIONS } from "../src/types.ts";
 import { mediaAccept, mediaKind } from "../src/formats.ts";
 import formats from "../../formats/media-formats.json" with { type: "json" };
@@ -45,6 +45,18 @@ test("duplicate basenames retain their file identity", () => {
   assert.equal(itemIndex(files, files[1]), 1);
   assert.equal(itemIndex(files, { ...files[1] }), -1);
   assert.equal(itemIndex([{ path: "local" }], { path: "local" }), 0);
+  const lazy = { path: "same.jpg", file: new File([], "same.jpg") };
+  assert.equal(itemIndex([lazy], { ...lazy }), -1);
+});
+test("an original JPEG preview requires measured, bounded dimensions and file size", () => {
+  const item = { name: "街景.JPEG", bytes: 8 << 20 };
+  assert(useOriginalJpeg(item, 4000, 4000));
+  assert(useOriginalJpeg({ ...item, name: "旋转.jfif" }, 3024, 4032));
+  assert(!useOriginalJpeg(item, 0, 3000));
+  assert(!useOriginalJpeg(item, 4001, 4000));
+  assert(!useOriginalJpeg(item, 12000, 400));
+  assert(!useOriginalJpeg({ ...item, bytes: item.bytes + 1 }, 640, 480));
+  assert(!useOriginalJpeg({ ...item, name: "1.jpg.webp" }, 640, 480));
 });
 test("deep selection mounts a window, not a prefix", () => {
   for (const cols of [1, 3, 7]) {

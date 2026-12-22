@@ -2,7 +2,7 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
-  getLaunch, reveal, closeViewer, decodeImageData, findMotion,
+  getLaunch, reveal, closeViewer, findMotion, type Launch,
   isTauriRuntime,
   loadSettings,
   mediaUrl,
@@ -14,8 +14,12 @@ import {
   scanDirectory,
 } from "./bridge";
 import { mediaAccept, mediaKind } from "./formats";
-import { effectiveStyle, itemIndex, SettingsQueue, windowRange } from "./logic";
-import { fmtTime, PreviewController } from "./preview";
+import { effectiveStyle, formatBytes, itemIndex, SettingsQueue } from "./logic";
+import { LibraryWindow } from "./library-window";
+import type { BrowserOrder } from "./browser-sort.worker";
+import { Thumbnails } from "./thumbnails";
+import { VideoPosters } from "./video-posters";
+import { PreviewController } from "./preview";
 import { indexCompanions, motionPhoto } from "./motion";
 import { liveMark } from "./live";
 import { Inspector } from "./inspector";
@@ -77,45 +81,33 @@ class PotPlayerApp {
   private truncated = false;
 
   private request = 0;
+  private revealed = false;
+  private busyTimer?: number;
   private standalone = false;
   private quickWindow = false;
   private settings?: SettingsQueue;
-  private refreshWindow?: (index?: number) => void;
-  private refreshRaf = 0;
-  private currentCols = 1;
-  private searchTimer?: number;
-  private readonly thumbQueue = new Map<HTMLImageElement, () => Promise<void>>();
+  private library!: LibraryWindow;
+  private readonly thumbs = new Thumbnails(
+    (item, data) => this.inspector.thumbnail(item, data),
+    (image, label) => this.imageFailed(image, label),
+  );
   private readonly motionQueue = new Map<HTMLElement, MediaItem>();
   private probing = 0;
-  private readonly thumbCache = new Map<string, { url: string; dims: string }>();
-  private readonly thumbInFlight = new Map<string, Promise<{ url: string; dims: string }>>();
-  private listGen = 0;
-  private readonly maxDecode = Math.min(6, Math.max(2, typeof navigator !== "undefined" ? (navigator.hardwareConcurrency || 4) : 4));
-  private decoding = 0;
   private paneEl!: HTMLElement;
   private shellEl!: HTMLElement;
   private footerStatusEl!: HTMLElement;
   private noticeBarEl!: HTMLElement;
   private noticeTextEl!: HTMLElement;
   private saveErrorEl!: HTMLElement;
-  private readonly thumbnails = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const video = entry.target as HTMLVideoElement;
-      if (!video.isConnected) continue;
-      if (entry.isIntersecting) {
-        if (!video.hasAttribute("src")) video.src = video.dataset.src!;
-      } else if (video.hasAttribute("src")) {
-        video.removeAttribute("src");
-        video.load();
-      }
-    }
-  }, { rootMargin: "120px" });
+  private readonly posters = new VideoPosters();
 
   private preview!: PreviewController;
   private inspector!: Inspector;
   private readonly wide = window.matchMedia("(min-width: 900px)");
   private browserFolderInput!: HTMLInputElement;
   private browserFileInput!: HTMLInputElement;
+  private sorter?: Worker;
+  private sorterExpiry = 0;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -124,11 +116,22 @@ class PotPlayerApp {
     this.preview = new PreviewController(document.body, this.options, () => this.standalone, item => {
       const index = this.filtered.indexOf(item);
       if (index >= 0) this.selectItem(index);
+      else this.updateInspector();
+      this.posters.setPaused(false);
+      this.thumbs.setPaused(false);
+      this.pumpMotion();
       this.focusPane();
     });
     this.bindGlobalEvents();
-    void this.init().catch(error => this.notify(String(error))).finally(() => {
-      if (isTauriRuntime()) void reveal();
+    void this.init().catch(error => this.notify(String(error))).finally(() => this.showWindow());
+  }
+
+  private showWindow(): void {
+    if (this.revealed || !isTauriRuntime()) return;
+    this.revealed = true;
+    void reveal().catch(error => {
+      this.revealed = false;
+      this.notify(String(error));
     });
   }
 
@@ -173,7 +176,7 @@ class PotPlayerApp {
     // Fetch settings and launch request in parallel to eliminate serial IPC waterfall.
     const [settingsRes, launchRes] = await Promise.allSettled([
       loadSettings(),
-      tauri ? getLaunch() : Promise.resolve({ path: null, quick: false }),
+      tauri ? getLaunch() : null,
     ]);
 
     if (settingsRes.status === "fulfilled") {
@@ -193,12 +196,14 @@ class PotPlayerApp {
     this.preview.updateOptions(this.options);
     this.applyAppearance();
 
-    const initial = launchRes.status === "fulfilled" ? launchRes.value : { path: null, quick: false };
-    this.quickWindow = initial.quick;
-    this.preview.smokeMotion = "smokeMotion" in initial && initial.smokeMotion === true;
-    if (initial.path && !this.request) {
-      if (!initial.quick) this.renderAll();
-      await this.openPath(initial.path, initial.quick, true);
+    const initial = launchRes.status === "fulfilled" ? launchRes.value : null;
+    if (launchRes.status === "rejected") this.notify("启动参数读取失败：" + String(launchRes.reason));
+    this.quickWindow = !!initial?.quick;
+    this.preview.smokeMotion = !!initial?.smokeMotion;
+    if (initial?.path && !this.request) {
+      // Render the requested folder directly. Building the illustrated home
+      // screen first competes with the initial list for the first few frames.
+      await this.openPath(initial.path, initial.quick, true, initial);
     } else {
       this.renderAll();
     }
@@ -223,14 +228,6 @@ class PotPlayerApp {
         <main class="main">
           <header class="header">
             <div class="home-only brand">${LOGO_SVG} PotPlayerNext</div>
-            <div class="home-only home-actions">
-              <button class="btn btn-primary" data-open="file" title="打开文件 (Ctrl+O)" aria-keyshortcuts="Control+O">
-                ${icon("file", 19)}打开文件<kbd>Ctrl+O</kbd>
-              </button>
-              <button class="btn" data-open="folder" title="打开文件夹 (Ctrl+Shift+O)" aria-keyshortcuts="Control+Shift+O">
-                ${icon("folder", 19)}打开文件夹<kbd>Ctrl+Shift+O</kbd>
-              </button>
-            </div>
             <h1 class="library-only" id="header-title"></h1>
             <div class="header-actions">
               <div class="inline-open library-only">
@@ -256,7 +253,8 @@ class PotPlayerApp {
               ${Object.entries(categories).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}
             </select>
             <label class="field">${icon("search", 16)}
-              <input id="input-search" type="search" placeholder="搜索文件名" title="搜索文件名 (Ctrl+F)" aria-label="搜索文件名" />
+              <input id="input-search" type="search" placeholder="搜索文件名" title="搜索文件名 (Ctrl+F)" aria-label="搜索文件名" aria-keyshortcuts="Control+F" />
+              <kbd>Ctrl+F</kbd>
             </label>
           </div>
           <div id="path-bar" hidden>
@@ -272,10 +270,14 @@ class PotPlayerApp {
 
           <div class="workspace">
             <section class="pane" id="media-pane" tabindex="0" aria-label="媒体列表"></section>
+            <span class="loading" role="status" hidden>正在读取文件…</span>
             <aside class="inspector" aria-label="所选媒体预览" hidden>
               <button class="inspect-stage" title="打开所选文件"></button>
               <div class="inspect-caption">
-                <span class="row-name"></span>
+                <div class="inspect-info">
+                  <span class="row-name"></span>
+                  <span class="inspect-details tabular"></span>
+                </div>
                 <button class="btn">${icon("expand", 17)}打开</button>
               </div>
             </aside>
@@ -283,7 +285,7 @@ class PotPlayerApp {
 
           <footer class="footer library-only">
             <span class="tabular" id="footer-status" role="status"></span>
-            <span class="footer-hints">空格预览　　L 播放实况　　双击打开</span>
+            <span class="footer-hints"><kbd>↑ ↓</kbd>选择 <kbd>空格</kbd>预览 <kbd>Enter</kbd>打开</span>
           </footer>
         </main>
       </div>
@@ -295,7 +297,7 @@ class PotPlayerApp {
         </div>
 
         <div class="drawer-group">
-          <div class="section-label">播放控制</div>
+          <h3 class="section-label">播放控制</h3>
           <div class="setting-row">
             <span>快进 / 后退</span>
             <div class="stepper">
@@ -317,7 +319,7 @@ class PotPlayerApp {
         <div class="drawer-divider"></div>
 
         <div class="drawer-group">
-          <div class="section-label">布局与外观</div>
+          <h3 class="section-label">布局与外观</h3>
           <div class="chip-grid" id="style-chips">
             ${(Object.keys(layouts) as (keyof typeof layouts)[]).map(style =>
               `<button type="button" class="chip" data-style="${style}">${layoutIcon(style)}${layouts[style]}</button>`
@@ -359,6 +361,19 @@ class PotPlayerApp {
 
     this.paneEl = this.root.querySelector<HTMLElement>("#media-pane")!;
     this.inspector = new Inspector(this.root.querySelector<HTMLElement>(".inspector")!, item => this.openPreview(item, false));
+    this.library = new LibraryWindow(this.paneEl,
+      (item, cinema) => this.mediaEntry(item, cinema),
+      (row, item) => {
+        this.thumbs.unmount(item);
+        this.motionQueue.delete(row);
+        if (item.kind === "video") this.posters.unmount(row.querySelector(".row-thumb, .grid-thumb")!);
+      },
+      visible => {
+        const selected = this.selectedIndex === null ? undefined : this.filtered[this.selectedIndex];
+        this.thumbs.prioritize(visible, selected);
+        this.pumpMotion();
+      },
+    );
     this.wide.addEventListener("change", () => this.updateInspector());
     this.shellEl = this.root.querySelector<HTMLElement>("#shell")!;
     this.footerStatusEl = this.root.querySelector<HTMLElement>("#footer-status")!;
@@ -371,11 +386,12 @@ class PotPlayerApp {
     const q = <T extends HTMLElement>(sel: string) => this.root.querySelector<T>(sel)!;
 
     const changeFilter = (kind: FilterKind) => {
-      this.root.querySelector("#media-pane")!.scrollTop = 0;
+      if (kind === this.filterKind) return;
       this.filterKind = kind;
       this.rebuildFilter();
-      this.renderAll();
-      this.root.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+      this.renderSidebar();
+      this.renderList();
+      this.renderFooter();
     };
     this.root.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach(btn => {
       btn.addEventListener("click", () => changeFilter(btn.dataset.kind as FilterKind));
@@ -437,20 +453,17 @@ class PotPlayerApp {
 
     const searchInput = q<HTMLInputElement>("#input-search");
     const applySearch = () => {
-      this.searchQuery = searchInput.value;
-      this.paneEl.scrollTop = 0;
+      const query = searchInput.value.trim().toLowerCase();
+      if (this.searchQuery === query) return;
+      this.searchQuery = query;
       this.rebuildFilter();
       this.renderList();
       this.renderFooter();
     };
-    searchInput.addEventListener("input", () => {
-      window.clearTimeout(this.searchTimer);
-      if (this.allItems.length > 1000) {
-        this.searchTimer = window.setTimeout(applySearch, 30);
-      } else {
-        applySearch();
-      }
+    searchInput.addEventListener("input", e => {
+      if (!(e instanceof InputEvent && e.isComposing)) applySearch();
     });
+    searchInput.addEventListener("compositionend", applySearch);
 
     searchInput.addEventListener("keydown", e => {
       if (e.isComposing) return;
@@ -458,11 +471,7 @@ class PotPlayerApp {
         e.preventDefault();
         this.focusPane();
       } else if (e.key === "ArrowDown" || e.key === "Enter") {
-        if (this.searchTimer !== undefined) {
-          window.clearTimeout(this.searchTimer);
-          this.searchTimer = undefined;
-          applySearch();
-        }
+        applySearch();
         if (!this.filtered.length) return;
         e.preventDefault();
         this.focusPane();
@@ -514,15 +523,16 @@ class PotPlayerApp {
     });
 
     const pane = this.paneEl;
-    const scheduleRefresh = () => {
-      if (this.refreshRaf) return;
-      this.refreshRaf = requestAnimationFrame(() => {
-        this.refreshRaf = 0;
-        this.refreshWindow?.();
-      });
-    };
-    pane.addEventListener("scroll", scheduleRefresh, { passive: true });
-    new ResizeObserver(scheduleRefresh).observe(pane);
+    pane.addEventListener("click", e => {
+      const row = (e.target as Element).closest<HTMLElement>("[data-idx]");
+      if (!row) return;
+      this.focusPane();
+      this.selectItem(Number(row.dataset.idx), false);
+    });
+    pane.addEventListener("dblclick", e => {
+      const row = (e.target as Element).closest<HTMLElement>("[data-idx]");
+      if (row) this.openPreview(this.filtered[Number(row.dataset.idx)], false);
+    });
     this.root.addEventListener("dragover", (e) => {
       if (isTauriRuntime()) return;
       e.preventDefault();
@@ -583,14 +593,23 @@ class PotPlayerApp {
         if (item) this.openPreview(item, false);
         return;
       }
-      if (["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key) && this.filtered.length > 0) {
-        e.preventDefault();
-        const cur = this.selectedIndex ?? 0;
-        const columns = this.currentCols;
-        const step = e.key === "ArrowDown" || e.key === "ArrowUp" ? columns : 1;
-        const delta = e.key === "ArrowDown" || e.key === "ArrowRight" ? step : -step;
-        this.selectItem(Math.max(0, Math.min(this.filtered.length - 1, cur + delta)));
+      if (!this.filtered.length) return;
+      const cur = this.selectedIndex ?? 0;
+      const last = this.filtered.length - 1;
+      let next: number;
+      switch (e.key) {
+        case "Home": next = 0; break;
+        case "End": next = last; break;
+        case "PageUp": next = cur - this.library.pageSize; break;
+        case "PageDown": next = cur + this.library.pageSize; break;
+        case "ArrowDown": next = cur + this.library.cols; break;
+        case "ArrowUp": next = cur - this.library.cols; break;
+        case "ArrowLeft": next = cur - 1; break;
+        case "ArrowRight": next = cur + 1; break;
+        default: return;
       }
+      e.preventDefault();
+      this.selectItem(Math.max(0, Math.min(last, next)));
     });
   }
 
@@ -612,32 +631,82 @@ class PotPlayerApp {
     if (file) await this.openPath(file);
   }
 
+  private stopSorter(): void {
+    window.clearTimeout(this.sorterExpiry);
+    this.sorter?.terminate();
+    this.sorter = undefined;
+  }
+
   private loadBrowserFiles(list: FileList | null, openFirst = false): void {
     if (!list || list.length === 0) return;
+    // A new selection supersedes work in progress. An idle worker can be reused.
+    if (this.sorter?.onmessage) this.stopSorter();
+    // A file input is cleared immediately after this event. Snapshot the name
+    // and File references before asynchronous sorting can yield.
+    const folder = list[0].webkitRelativePath.split("/")[0] || "所选媒体";
     const items: MediaItem[] = [];
-    for (const f of Array.from(list)) {
-      const kind = mediaKind(f.name);
+    for (const f of list) {
+      const name = f.name;
+      const kind = mediaKind(name);
       if (!kind) continue;
       items.push({
-        path: f.webkitRelativePath || f.name,
-        name: f.name,
+        path: f.webkitRelativePath || name,
+        name,
         kind,
         bytes: f.size,
         file: f,
-        objectUrl: URL.createObjectURL(f),
       });
     }
-    items.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    const finish = (order?: BrowserOrder) => {
+      this.endReading();
+      if (order) {
+        this.importBrowserItems(Array.from(order.indices, i => items[i]), folder, openFirst, order.lower);
+      } else {
+        const compare = new Intl.Collator("zh-CN").compare;
+        this.importBrowserItems(items.sort((a, b) => compare(a.name, b.name)), folder, openFirst);
+      }
+    };
+    // Worker startup costs more than sorting a small selection in place.
+    if (items.length >= 4096) {
+      try {
+        const worker = this.sorter ??= new Worker(new URL("./browser-sort.worker.ts", import.meta.url), { type: "module" });
+        window.clearTimeout(this.sorterExpiry);
+        worker.onmessage = (e: MessageEvent<BrowserOrder>) => {
+          if (this.sorter !== worker) return;
+          // Starting a new worker can queue behind thousands of browser File
+          // registrations. Retain only the worker, never the last batch's closure.
+          worker.onmessage = worker.onmessageerror = worker.onerror = null;
+          this.sorterExpiry = window.setTimeout(() => this.stopSorter(), 15_000);
+          finish(e.data);
+        };
+        worker.onmessageerror = worker.onerror = (e: Event) => {
+          e.preventDefault();
+          if (this.sorter !== worker) return;
+          this.stopSorter();
+          finish();
+        };
+        this.beginReading();
+        worker.postMessage(items.map(item => item.name));
+        return;
+      } catch {
+        // A restricted browser may disallow workers. Sort locally.
+        this.stopSorter();
+      }
+    }
+    finish();
+  }
+
+  private importBrowserItems(items: MediaItem[], folder: string, openFirst: boolean, lower?: string[]): void {
+    if (this.preview.isOpen()) this.preview.close();
     for (const item of this.allItems) if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
     this.resetFilters();
-    this.currentFolder = list[0].webkitRelativePath.split("/")[0] || "所选媒体";
-    this.setItems(items);
+    this.currentFolder = folder;
+    this.setItems(items, lower);
     this.truncated = false;
     this.notice = items.length === 0 ? "所选文件中未找到受支持的图片、视频或音频。" : null;
     this.rebuildFilter();
     this.selectedIndex = this.filtered.length > 0 ? 0 : null;
     this.renderAll();
-    this.paneEl.scrollTop = 0;
     this.focusPane();
     if (openFirst && this.filtered[0]) {
       const first = this.filtered[0];
@@ -647,18 +716,18 @@ class PotPlayerApp {
     }
   }
 
-  private setItems(items: MediaItem[]): void {
-    this.listGen++;
-    this.clearThumbCache();
+  private setItems(items: MediaItem[], lower?: string[]): void {
+    this.thumbs.reset();
+    this.posters.reset();
     indexCompanions(items);
     this.allItems = items;
     const len = items.length;
-    const lowers = new Array<string>(len);
+    const lowers = lower ?? new Array<string>(len);
     this.counts = { all: len, image: 0, video: 0, audio: 0 };
     let totalBytes = 0;
     for (let i = 0; i < len; i++) {
       const item = items[i];
-      lowers[i] = item.name.toLowerCase();
+      if (!lower) lowers[i] = item.name.toLowerCase();
       this.counts[item.kind]++;
       totalBytes += item.bytes;
     }
@@ -666,37 +735,27 @@ class PotPlayerApp {
     this.allTotalBytes = totalBytes;
   }
 
-  private clearThumbCache(): void {
-    for (const entry of this.thumbCache.values()) URL.revokeObjectURL(entry.url);
-    this.thumbCache.clear();
-    this.thumbInFlight.clear();
+  private beginReading(): void {
+    window.clearTimeout(this.busyTimer);
+    this.busyTimer = window.setTimeout(() => {
+      this.root.querySelector<HTMLElement>(".loading")!.hidden = false;
+      this.paneEl.ariaBusy = "true";
+      this.showWindow();
+    }, 100);
   }
 
-  private putThumbCache(key: string, value: { url: string; dims: string }): void {
-    const existing = this.thumbCache.get(key);
-    if (existing) {
-      if (existing.url !== value.url) URL.revokeObjectURL(existing.url);
-      this.thumbCache.delete(key);
-    }
-    this.thumbCache.set(key, value);
-    if (this.thumbCache.size > 256) {
-      const mounted = new Set<string>();
-      for (const img of this.paneEl.querySelectorAll("img")) {
-        if (img.src) mounted.add(img.src);
-      }
-      for (const [candidate, entry] of this.thumbCache) {
-        if (this.thumbCache.size <= 256) break;
-        if (candidate === key || mounted.has(entry.url)) continue;
-        URL.revokeObjectURL(entry.url);
-        this.thumbCache.delete(candidate);
-      }
-    }
+  private endReading(): void {
+    window.clearTimeout(this.busyTimer);
+    this.root.querySelector<HTMLElement>(".loading")!.hidden = true;
+    this.paneEl.ariaBusy = "false";
   }
 
-  private async openPath(path: string, quick = false, direct = false): Promise<void> {
+  private async openPath(path: string, quick = false, direct = false, launch?: Launch): Promise<void> {
     const token = ++this.request;
+    if (!quick) this.beginReading();
     try {
-      const item = await probeMediaFile(path);
+      if (launch?.error) throw new Error(launch.error);
+      const item = launch ? launch.item : await probeMediaFile(path);
       if (token !== this.request) return;
       if (item) {
         // Do not enumerate a drive or network share just to display a single file.
@@ -721,13 +780,15 @@ class PotPlayerApp {
     } catch (error) {
       if (token !== this.request) return;
       if (quick) { await closeViewer(); return; }
+      // A failed launch can be the first thing the window needs to display.
+      if (!this.currentFolder && !this.paneEl.firstElementChild) this.renderAll();
       this.notify("打开失败：" + String(error));
+    } finally {
+      if (token === this.request) this.endReading();
     }
   }
 
   private resetFilters(): void {
-    window.clearTimeout(this.searchTimer);
-    this.searchTimer = undefined;
     this.filterKind = "all";
     this.searchQuery = "";
     this.root.querySelector<HTMLInputElement>("#input-search")!.value = "";
@@ -735,7 +796,7 @@ class PotPlayerApp {
 
   private rebuildFilter(): void {
     const selected = this.selectedIndex === null ? undefined : this.filtered[this.selectedIndex];
-    const q = this.searchQuery.trim().toLowerCase();
+    const q = this.searchQuery;
     const kind = this.filterKind;
     if (kind === "all" && !q) {
       this.filtered = this.allItems;
@@ -795,6 +856,9 @@ class PotPlayerApp {
   }
 
   private openPreview(item: MediaItem, quick: boolean): void {
+    this.thumbs.setPaused(true);
+    this.posters.setPaused(true);
+    this.inspector.suspend();
     const index = itemIndex(this.filtered, item);
     if (index >= 0) this.preview.open(this.filtered, index, quick);
     else this.preview.open([item], 0, quick);
@@ -802,24 +866,18 @@ class PotPlayerApp {
 
   private updateInspector(): void {
     const visible = this.wide.matches && effectiveStyle(this.options) === "standard";
-    this.inspector.show(visible && this.selectedIndex !== null ? this.filtered[this.selectedIndex] : undefined);
+    // A narrowing window must still release the second column under the viewer.
+    if (visible && this.preview.isOpen()) return;
+    const item = visible && this.selectedIndex !== null ? this.filtered[this.selectedIndex] : undefined;
+    this.inspector.show(item, item && this.thumbs.get(item));
   }
 
   private selectItem(index: number, scroll = true): void {
     if (!this.filtered[index]) return;
-    const pane = this.paneEl;
     this.selectedIndex = index;
+    this.library.select(index, scroll);
+    this.thumbs.prioritize([], this.filtered[index]);
     this.updateInspector();
-    if (!pane.querySelector(`[data-idx="${index}"]`)) this.refreshWindow?.(index);
-    const previous = pane.querySelector(".selected");
-    previous?.classList.remove("selected");
-    previous?.setAttribute("aria-selected", "false");
-    const active = pane.querySelector<HTMLElement>(`[data-idx="${index}"]`);
-    if (!active) return;
-    active.classList.add("selected");
-    active.setAttribute("aria-selected", "true");
-    pane.setAttribute("aria-activedescendant", active.id);
-    if (scroll) active.scrollIntoView({ block: "nearest" });
   }
 
   private focusPane(): void {
@@ -866,28 +924,25 @@ class PotPlayerApp {
 
   private renderList(): void {
     this.updateInspector();
-    this.refreshWindow = undefined;
-    this.thumbQueue.clear();
-    this.motionQueue.clear();
-    this.thumbnails.disconnect();
-    const pane = this.root.querySelector<HTMLElement>("#media-pane")!;
-    for (const video of pane.querySelectorAll("video")) {
-      video.removeAttribute("src");
-      video.load();
-    }
-    pane.tabIndex = this.filtered.length ? 0 : -1;
-    if (this.filtered.length) pane.setAttribute("role", "listbox");
-    else pane.removeAttribute("role");
-    if (this.selectedIndex !== null) pane.setAttribute("aria-activedescendant", "media-" + this.selectedIndex);
-    else pane.removeAttribute("aria-activedescendant");
+    this.library.render(this.filtered, effectiveStyle(this.options), this.selectedIndex);
+    const pane = this.paneEl;
     if (this.filtered.length === 0) {
       if (!this.currentFolder) {
         pane.innerHTML = `
-          <button class="empty-state drop-target" data-open="file" aria-label="打开文件，也可以拖入照片、视频、音频或文件夹">
+          <div class="empty-state drop-target" data-open="file">
             <img class="film" src="/film.svg" alt="" draggable="false" />
-            <span class="drop-prompt">将照片、视频、音频或文件夹拖到这里</span>
-            <span class="drop-release">松开即可打开</span>
-          </button>`;
+            <h1 class="drop-prompt">拖入文件或文件夹</h1>
+            <h1 class="drop-release">松开即可打开</h1>
+            <p id="drop-types">支持图片、视频和音频</p>
+            <div class="home-actions">
+              <button class="btn btn-primary" data-open="file" title="打开文件 (Ctrl+O)" aria-describedby="drop-types" aria-keyshortcuts="Control+O">
+                ${icon("file", 19)}打开文件<kbd>Ctrl+O</kbd>
+              </button>
+              <button class="btn" data-open="folder" title="打开文件夹 (Ctrl+Shift+O)" aria-keyshortcuts="Control+Shift+O">
+                ${icon("folder", 19)}打开文件夹<kbd>Ctrl+Shift+O</kbd>
+              </button>
+            </div>
+          </div>`;
         return;
       }
       const filtered = this.searchQuery || this.filterKind !== "all";
@@ -907,116 +962,17 @@ class PotPlayerApp {
         this.renderAll();
         this.focusPane();
       });
-      return;
     }
-
-    const style = effectiveStyle(this.options);
-    const cinema = style === "cinema";
-    const container = document.createElement("div");
-    container.className = cinema ? "media-grid" : "media-list" + (style === "compact" ? " compact" : "");
-    pane.replaceChildren(container);
-    let from = -1, to = -1, lastWidth = -1;
-    this.refreshWindow = (index?: number) => {
-      const width = pane.clientWidth;
-      if (!width || !pane.clientHeight) return;
-      const cols = cinema ? Math.max(1, Math.floor((width + 6) / 181)) : 1;
-      this.currentCols = cols;
-      const card = (width - (cols - 1) * 6) / cols;
-      // Include each layout's grid gap in the virtual scroll stride.
-      const row = cinema ? Math.ceil((card - 12) * 10 / 16) + 78 : style === "compact" ? 46 : 76;
-      const target = index === undefined ? pane.scrollTop : Math.max(0,
-        Math.floor(index / cols) * row - Math.floor((pane.clientHeight - row) / 2));
-      const range = windowRange(this.filtered.length, cols, row, pane.clientHeight, target);
-      if (from !== range.start || to !== range.end || width !== lastWidth) {
-        from = range.start; to = range.end; lastWidth = width;
-        container.style.gridAutoRows = (row - (cinema ? 12 : 2)) + "px";
-        container.style.paddingBlock = range.before + "px " + range.after + "px";
-        const retained = new Map<number, HTMLElement>();
-        for (const child of Array.from(container.children) as HTMLElement[]) {
-          const i = Number(child.dataset.idx);
-          if (i >= from && i < to) retained.set(i, child);
-          else {
-            this.motionQueue.delete(child);
-            const image = child.querySelector("img");
-            if (image) this.thumbQueue.delete(image);
-            const video = child.querySelector("video");
-            if (video) { this.thumbnails.unobserve(video); video.removeAttribute("src"); video.load(); }
-            child.remove();
-          }
-        }
-        if (retained.size === 0) {
-          const frag = document.createDocumentFragment();
-          for (let i = from; i < to; i++) frag.appendChild(this.mediaEntry(i, cinema));
-          container.appendChild(frag);
-        } else {
-          for (let i = from; i < to; i++) {
-            if (!retained.has(i)) container.insertBefore(this.mediaEntry(i, cinema), container.children[i - from] ?? null);
-          }
-        }
-      }
-      if (index !== undefined) pane.scrollTop = target;
-    };
-    this.refreshWindow(this.selectedIndex ?? 0);
   }
 
-  private queueImage(image: HTMLImageElement, item: MediaItem, label: HTMLElement): void {
-    const cacheKey = item.path + "|" + item.bytes;
-    const cached = this.thumbCache.get(cacheKey);
-    if (cached) {
-      // Refresh LRU recency and paint immediately without crossing IPC.
-      this.thumbCache.delete(cacheKey);
-      this.thumbCache.set(cacheKey, cached);
-      label.textContent = cached.dims;
-      image.src = cached.url;
-      return;
-    }
-    const gen = this.listGen;
-    this.thumbQueue.set(image, async () => {
-      if (!image.isConnected || gen !== this.listGen) return;
-      try {
-        const hit = this.thumbCache.get(cacheKey);
-        let data: { url: string; dims: string };
-        if (hit) {
-          data = hit;
-        } else {
-          let pending = this.thumbInFlight.get(cacheKey);
-          if (!pending) {
-            pending = decodeImageData(item.path, true).then(decoded => {
-              if (gen !== this.listGen) {
-                URL.revokeObjectURL(decoded.url);
-                throw new Error("stale");
-              }
-              this.putThumbCache(cacheKey, decoded);
-              return decoded;
-            }).finally(() => {
-              if (this.thumbInFlight.get(cacheKey) === pending) this.thumbInFlight.delete(cacheKey);
-            });
-            this.thumbInFlight.set(cacheKey, pending);
-          }
-          data = await pending;
-        }
-        if (!image.isConnected || gen !== this.listGen) return;
-        label.textContent = data.dims;
-        image.src = data.url;
-      } catch {
-        if (!image.isConnected || gen !== this.listGen) return;
-        if (/\.svg$/i.test(item.path)) image.src = mediaUrl(item);
-        else { image.outerHTML = icon("image", 20); label.textContent = "无缩略图"; }
-      }
-    });
-    queueMicrotask(() => this.pumpImages());
-  }
-
-  private pumpImages(): void {
-    for (const [image, work] of this.thumbQueue) {
-      if (this.decoding >= this.maxDecode) break;
-      this.thumbQueue.delete(image);
-      this.decoding++;
-      void work().finally(() => { this.decoding--; this.pumpImages(); });
-    }
+  private imageFailed(image: HTMLImageElement, label: HTMLElement): void {
+    if (!image.isConnected) return;
+    image.outerHTML = icon("image", 20);
+    label.textContent = "无缩略图";
   }
 
   private pumpMotion(): void {
+    if (this.preview.isOpen()) return;
     for (const [el, item] of this.motionQueue) {
       if (this.probing >= 3) break;
       this.motionQueue.delete(el);
@@ -1035,25 +991,18 @@ class PotPlayerApp {
     }
   }
 
-  private mediaEntry(i: number, isCinema: boolean): HTMLElement {
-    const item = this.filtered[i];
+  private mediaEntry(item: MediaItem, isCinema: boolean): HTMLElement {
     const sizeStr = formatBytes(item.bytes);
     const thumbHtml =
       item.kind === "image"
         ? `<img alt="" decoding="async" />`
         : item.kind === "audio" ? icon("audio", isCinema ? 38 : 22)
-        : `<video muted playsinline preload="metadata" data-src="${escapeAttr(mediaUrl(item))}#t=0.1"></video>
-           <span class="video-symbol">${icon("video", 16)}</span>`;
+        : `<span class="video-symbol">${icon("video", 16)}</span>`;
 
     const el = document.createElement("div");
-    el.dataset.idx = String(i);
-    el.id = "media-" + i;
     el.setAttribute("role", "option");
-    el.setAttribute("aria-selected", String(this.selectedIndex === i));
-    el.setAttribute("aria-posinset", String(i + 1));
-    el.setAttribute("aria-setsize", String(this.filtered.length));
     if (isCinema) {
-      el.className = `grid-card${this.selectedIndex === i ? " selected" : ""}`;
+      el.className = "grid-card";
       el.innerHTML = `
         <div class="grid-thumb">${thumbHtml}</div>
         <div class="grid-caption">
@@ -1062,7 +1011,7 @@ class PotPlayerApp {
         </div>
       `;
     } else {
-      el.className = `media-row${this.selectedIndex === i ? " selected" : ""}`;
+      el.className = "media-row";
       el.innerHTML = `
         <div class="row-thumb">${thumbHtml}</div>
         <div class="row-info">
@@ -1073,42 +1022,22 @@ class PotPlayerApp {
         </div>
       `;
     }
-    const video = el.querySelector("video");
     const dimensions = el.querySelector<HTMLElement>(".dimensions")!;
     if (item.kind === "audio") dimensions.textContent = item.name.slice(item.name.lastIndexOf(".") + 1).toUpperCase() + " 音频";
-    if (video) {
-      video.addEventListener("loadedmetadata", () => {
-        if (video.videoWidth && video.videoHeight) dimensions.textContent = `${video.videoWidth} × ${video.videoHeight}`;
-        if (Number.isFinite(video.duration) && video.duration > 0) {
-          const tag = el.querySelector<HTMLElement>(".video-symbol")!;
-          tag.classList.add("duration", "tabular");
-          tag.textContent = fmtTime(video.duration);
-        }
-      });
-      this.thumbnails.observe(video);
-    }
+    if (item.kind === "video") this.posters.mount(el.querySelector(".row-thumb, .grid-thumb")!, item, dimensions);
     const image = el.querySelector("img");
-    if (image && motionPhoto.test(item.name)) {
-      this.motionQueue.set(el, item);
-      queueMicrotask(() => this.pumpMotion());
+    if (image) {
+      if (motionPhoto.test(item.name)) this.motionQueue.set(el, item);
+      image.addEventListener("error", () => this.imageFailed(image, dimensions));
+      if (isTauriRuntime() && !/\.svg$/i.test(item.name)) this.thumbs.mount(item, image, dimensions);
+      else {
+        image.loading = "lazy";
+        image.addEventListener("load", () => {
+          if (image.naturalWidth && image.naturalHeight) dimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight}`;
+        });
+        image.src = mediaUrl(item);
+      }
     }
-    if (image && isTauriRuntime()) this.queueImage(image, item, dimensions);
-    else if (image) { image.loading = "lazy"; image.src = mediaUrl(item); }
-    if (!isTauriRuntime() || /\.svg$/i.test(item.path)) image?.addEventListener("load", () => {
-      if (image.naturalWidth && image.naturalHeight) dimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight}`;
-    });
-    image?.addEventListener("error", () => {
-      if (!image.isConnected) return;
-      image.outerHTML = icon("image", 20);
-      dimensions.textContent = "无缩略图";
-    });
-    el.addEventListener("click", () => {
-      this.focusPane();
-      this.selectItem(i, false);
-    });
-    el.addEventListener("dblclick", () => {
-      this.openPreview(item, false);
-    });
     return el;
   }
 
@@ -1139,13 +1068,6 @@ class PotPlayerApp {
       c.setAttribute("aria-pressed", String(c.dataset.preset === this.options.themePreset));
     });
   }
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${bytes} B`;
 }
 
 function escapeHtml(s: string): string {

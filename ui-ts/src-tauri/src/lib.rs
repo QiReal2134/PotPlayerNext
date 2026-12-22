@@ -1,4 +1,4 @@
-use potplayer_next_core::{MediaItem, ScanResult, probe_file, scan_folder};
+use potplayer_next_core::{Catalog, MediaItem, probe_path, scan_catalog};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -109,16 +109,18 @@ async fn worker<T: Send + 'static>(
 }
 
 #[tauri::command]
-async fn scan_directory(app: tauri::AppHandle, folder: String) -> Result<ScanResult, String> {
-    let dir = std::path::absolute(&folder).map_err(|e| e.to_string())?;
-    let dir_for_scan = dir.clone();
-    let res = worker(move || Ok(scan_folder(&dir_for_scan))).await?;
-    if res.error.is_none() {
-        app.asset_protocol_scope()
-            .allow_directory(&dir, false)
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(res)
+async fn scan_directory(app: tauri::AppHandle, folder: String) -> Result<Catalog, String> {
+    worker(move || {
+        let dir = std::path::absolute(folder).map_err(|e| e.to_string())?;
+        let res = scan_catalog(&dir);
+        if res.error.is_none() {
+            app.asset_protocol_scope()
+                .allow_directory(&dir, false)
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(res)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -126,24 +128,17 @@ async fn probe_media_file(
     app: tauri::AppHandle,
     path: String,
 ) -> Result<Option<MediaItem>, String> {
-    let abs = std::path::absolute(&path).map_err(|e| e.to_string())?;
-    let result = worker(move || {
-        if fs::symlink_metadata(&abs).is_ok_and(|m| m.is_dir()) {
-            return Ok(None);
+    worker(move || {
+        let abs = std::path::absolute(path).map_err(|e| e.to_string())?;
+        let item = probe_path(&abs)?;
+        if item.is_some() {
+            app.asset_protocol_scope()
+                .allow_file(&abs)
+                .map_err(|e| e.to_string())?;
         }
-        let res = probe_file(&abs);
-        if let Some(err) = res.error {
-            return Err(err);
-        }
-        Ok(res.items.into_iter().next())
+        Ok(item)
     })
-    .await?;
-    if let Some(item) = &result {
-        app.asset_protocol_scope()
-            .allow_file(Path::new(&item.path))
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(result)
+    .await
 }
 
 fn read_options_unlocked(path: &Path) -> io::Result<PlaybackOptions> {
@@ -229,13 +224,23 @@ fn open_default_apps() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_launch(request: tauri::State<'_, Request>) -> Value {
-    serde_json::json!({
+async fn get_launch(
+    app: tauri::AppHandle,
+    request: tauri::State<'_, Request>,
+) -> Result<Value, String> {
+    let probe = match &request.path {
+        Some(path) => probe_media_file(app, path.clone()).await,
+        None => Ok(None),
+    };
+    let smoke = std::env::var_os("PPN_SMOKE_MEDIA").is_some();
+    Ok(serde_json::json!({
         "path": request.path,
         "quick": request.quick,
-        "smokeMotion": std::env::var_os("PPN_SMOKE_MEDIA").is_some()
-            && std::env::var_os("PPN_SMOKE_MOTION").is_some()
-    })
+        "item": probe.as_ref().ok().and_then(Option::as_ref),
+        "error": probe.as_ref().err(),
+        "smokeMedia": smoke,
+        "smokeMotion": smoke && std::env::var_os("PPN_SMOKE_MOTION").is_some()
+    }))
 }
 
 #[tauri::command]
@@ -338,13 +343,12 @@ pub fn run() {
         }
     };
     let quick = request.quick;
-    let initial_path = request.path.clone();
     // The WebView smoke suite checks its own decoding/IPC path. Native windows
     // are exercised separately by test-rune-preview.ps1.
     #[cfg(windows)]
     if quick
         && std::env::var_os("PPN_SMOKE_MEDIA").is_none()
-        && let Some(path) = &initial_path
+        && let Some(path) = &request.path
         && let Some(image) = media::quick_image(Path::new(path))
     {
         let (w, h) = image.dimensions();
@@ -360,7 +364,7 @@ pub fn run() {
     #[cfg(windows)]
     if quick
         && std::env::var_os("PPN_SMOKE_MEDIA").is_none()
-        && let Some(path) = &initial_path
+        && let Some(path) = &request.path
         && let Some(image) = media::quick_rune_image(Path::new(path))
     {
         match potplayer_next_rune_preview::run(image) {
@@ -368,25 +372,12 @@ pub fn run() {
             Err(error) => eprintln!("Rune preview unavailable: {error}"),
         }
     }
-    std::thread::spawn(media::cleanup_stale_temps);
     tauri::Builder::default()
         .manage(request)
         .manage(media::Session::default())
         .setup(move |app| {
-            if let Some(raw) = &initial_path
-                && let Ok(abs) = std::path::absolute(raw)
-                && let Ok(meta) = fs::symlink_metadata(&abs)
-            {
-                if meta.is_dir() {
-                    app.asset_protocol_scope()
-                        .allow_directory(&abs, false)
-                        .map_err(|e| std::io::Error::other(e.to_string()))?;
-                } else if meta.is_file() && potplayer_next_core::media_kind(&abs).is_some() {
-                    app.asset_protocol_scope()
-                        .allow_file(&abs)
-                        .map_err(|e| std::io::Error::other(e.to_string()))?;
-                }
-            }
+            // Authorize only after the worker has probed the launch file or
+            // scanned the directory. Never stat a remote path on the UI thread.
             if quick {
                 let win = app
                     .get_webview_window("main")

@@ -13,7 +13,8 @@
 | WebView2 | 优先直接打开图片、视频和音频，如 APNG、MP4、WebM、WAV、MP3、FLAC。结果取决于运行时、系统和文件编码。纯浏览器模式只使用浏览器解码，不具备下列桌面回退能力。 |
 | Windows 图像组件（WIC） | 系统解码组包括 HEIC、HEIF、AVIF、JPEG XR、JPEG 2000、JXL、PSD 和相机 RAW 等。需本机安装对应 WIC 解码器；只取第一帧。封面不可用时仍可尝试播放已识别的实况短片。 |
 | Rust 图片回退 | PNG、JPEG、BMP、WebP、GIF、ICO、TIFF、TGA、Netpbm/PAM、QOI、DDS（部分 DXT 压缩）、Radiance HDR/RGBE、OpenEXR、Farbfeld。另支持每平面 8 位灰度或 RGB(A) PCX、经典 DIB 的 CUR / ANI 首帧。浮点图转成 8 位预览，不是 HDR 显示输出。 |
-| 图片预算 | Rust 路径限制长宽、总像素和输出边长；常规解码 4000 万像素以内，预览长边 2560，缩略图 192。两路图片缩略图请求，按可见范围回收。此预算不等于整个 WebView 或 GPU 内存上限。 |
+| 图片预算 | Rust 常规解码限制为 4000 万像素，缩略图长边 192，侧栏通常为 1280，大窗口及查看器回退为 2560。JPEG 缩略图和侧栏缩放优先使用 WIC，保留 EXIF 方向。已知尺寸且不超过 1600 万像素、单边 8192、文件 8 MiB 的 JPEG 可由 WebView2 直接加载原图。 |
+| 媒体库缓存 | 最多同时请求 3 张图片缩略图。原生图片缓存最多 32 MiB、1024 项，单项最多 8 MiB。视频缩略图按需取帧，最多同时处理 2 个，缓存最多 48 张长边不超过 320 的画面。以上仅约束相应缓存或任务，WebView2、GPU 和播放进程另外占用内存。 |
 | 视频回退 | 对 MKV、MXF、NUT、DVR-MS、Bink、VC-1、VVC 等，直放失败后尝试用 FFmpeg 重新封装为 MP4；封装失败、WebView2 报解码错误，或加载后仅有音轨而没有画面时，尝试转为 H.264/AAC。SWF 只尝试其中的媒体流，不运行交互内容。 |
 | 音频回退 | 对 AIFF、CAF、AC-3、DTS、WavPack、TTA、DSF、模块音乐等，直放失败后用 FFmpeg 提取首条音轨，忽略封面，临时转为 48 kHz 双声道 AAC（192 kb/s，有损试听）。MOD 与摄像机视频同名，列在视频组。 |
 

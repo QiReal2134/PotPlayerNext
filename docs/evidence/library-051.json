@@ -1,0 +1,1869 @@
+{
+  "schema": 1,
+  "testedUtc": "2026-12-22",
+  "referenceCommit": "6b6390c60b566258ac499c4af9c37f59061ffe43",
+  "app": "PotPlayerNext 0.5.1 Windows x64 Release",
+  "system": {
+    "os": "Windows 11 10.0.26300",
+    "processor": "AMD Ryzen 7 5800H",
+    "logicalProcessors": 16,
+    "installedRamGiB": 32,
+    "node": "24.22.0",
+    "rustc": "1.100.1",
+    "playwrightCore": "1.62.1",
+    "ffmpeg": "N-92722-gf22fcd4483",
+    "engine": "154.0.4258.62",
+    "webview": "154.0.4258.62",
+    "viewport": {
+      "width": 1120,
+      "height": 740,
+      "scale": 1.25
+    },
+    "imageSha256": "7f99a273cf4ff11161777817ff659495b4f52dac10def6be0e09984309db6e42",
+    "remuxSha256": "f7db311610b6cd4f53d8fbab443538de499167804acc722f2b7f1714eecb0e61",
+    "transcodeSha256": "465149b39c93fbebe70f13601a7854fc2346071afad9cb3f93b499d34039789b",
+    "nativeRounds": 20,
+    "edgeRounds": 20
+  },
+  "units": {
+    "desktop": "milliseconds, except sizeOrRows. scan = reconstructed JSON UTF-8 bytes, thumbnail/cached/inspector = IPC bytes, open = mounted options, finalPreview/decodedPreview = image width in pixels. First value in the size column.",
+    "browser": "milliseconds if key ends in Ms, otherwise count",
+    "quantile": "nearest rank. Observations rounded to 0.01 ms",
+    "startup": "Desktop and browser tables exclude launch. Separate cold-start observations in checks.homeFirstContent, checks.directFolderLaunch and checks.independentQuickPreview."
+  },
+  "commands": [
+    "ui-ts/tests/desktop.mjs (PPN_BENCH_VIDEO=1)",
+    "ui-ts/tests/performance.mjs",
+    "ui-ts/tests/video-grid.mjs",
+    "ui-ts/tests/desktop-launch.mjs"
+  ],
+  "checks": {
+    "tests": {
+      "core": 15,
+      "frontend": 16,
+      "tauri": 19,
+      "realFfmpeg": 2,
+      "rune": 3
+    },
+    "portableRasterPixelComparisons": 18,
+    "tauriWebView": {
+      "runs": 118,
+      "groups": [48,22,48],
+      "distinct": 106,
+      "uniqueFilenames": 53,
+      "motionToEnd": 20,
+      "requiredFallbackMainGroup": 6,
+      "errors": 0
+    },
+    "isolatedBackgroundLifecycle": true,
+    "layout": {
+      "description": "1000 items. 60 separate scroll steps per layout. 6 rounds of filtering through 100/10/100/1000 items. Shared rows matched by filename and DOM identity.",
+      "base": {
+        "filter": {
+          "standard": {
+            "updates": 24,
+            "shared": 264,
+            "preserved": 0,
+            "created": 276
+          },
+          "compact": {
+            "updates": 24,
+            "shared": 324,
+            "preserved": 0,
+            "created": 366
+          },
+          "workbench": {
+            "updates": 24,
+            "shared": 264,
+            "preserved": 0,
+            "created": 276
+          },
+          "cinema": {
+            "updates": 24,
+            "shared": 624,
+            "preserved": 0,
+            "created": 816
+          }
+        },
+        "scroll": {
+          "standard": {
+            "stride": 76,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 837,
+            "max": 15,
+            "missing": 0
+          },
+          "compact": {
+            "stride": 46,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 1137,
+            "max": 20,
+            "missing": 0
+          },
+          "workbench": {
+            "stride": 76,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 837,
+            "max": 15,
+            "missing": 0
+          },
+          "cinema": {
+            "stride": 182,
+            "cols": 6,
+            "newNodes": 360,
+            "reused": 3222,
+            "max": 60,
+            "missing": 0
+          }
+        }
+      },
+      "delivery": {
+        "filter": {
+          "standard": {
+            "updates": 24,
+            "shared": 264,
+            "preserved": 264,
+            "created": 12
+          },
+          "compact": {
+            "updates": 24,
+            "shared": 324,
+            "preserved": 324,
+            "created": 42
+          },
+          "workbench": {
+            "updates": 24,
+            "shared": 264,
+            "preserved": 264,
+            "created": 12
+          },
+          "cinema": {
+            "updates": 24,
+            "shared": 624,
+            "preserved": 624,
+            "created": 192
+          }
+        },
+        "scroll": {
+          "standard": {
+            "stride": 76,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 837,
+            "max": 15,
+            "missing": 0
+          },
+          "compact": {
+            "stride": 46,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 1137,
+            "max": 20,
+            "missing": 0
+          },
+          "workbench": {
+            "stride": 76,
+            "cols": 1,
+            "newNodes": 60,
+            "reused": 837,
+            "max": 15,
+            "missing": 0
+          },
+          "cinema": {
+            "stride": 182,
+            "cols": 6,
+            "newNodes": 360,
+            "reused": 3222,
+            "max": 60,
+            "missing": 0
+          }
+        }
+      }
+    },
+    "worker": {
+      "continuous20BeforeReuseMs": [126.6,89.9,67.2,65.8,63.4,81,58.7,748.6,77.1,841.4,62.7,66.7,346.2,64.7,52.6,61.3,54.7,61,63.7,70.3],
+      "idleReleaseObservedMs": 15001,
+      "restartAfterIdle": true,
+      "fallbackWhenBlocked": true
+    },
+    "desktopIdle": {
+      "description": "A fresh app per trial. A six-entry directory. As soon as list images load, play MOV until its playback position advances. Close, select a still JPEG, wait 1 s, then monitor the host for 60 s and sample private bytes and working sets of its WebView2 process group. CPU from surviving processes, normalized to 16 logical CPUs. Working sets can double-count shared pages. afterFirstPaint waits for FCP plus 2 s before opening the directory. immediate opens it on observing the home DOM.",
+      "afterFirstPaint": {
+        "base": {
+          "raw": [
+            {
+              "page": {
+                "firstPaint": 288,
+                "open": 2568,
+                "readyAfter": 100
+              },
+              "durationSeconds": 62.843,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.131,
+              "privateMiBBefore": 425.5,
+              "privateMiBAfter": 248.6,
+              "summedWorkingSetsMiBAfter": 492.5,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [6.2,5.74,5.72],
+              "gpuPrivateMiBAfter": 119.4
+            },
+            {
+              "page": {
+                "firstPaint": 368,
+                "open": 2638,
+                "readyAfter": 125
+              },
+              "durationSeconds": 63.053,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.113,
+              "privateMiBBefore": 429.6,
+              "privateMiBAfter": 250.8,
+              "summedWorkingSetsMiBAfter": 495.6,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [7.59,6.91,6.88],
+              "gpuPrivateMiBAfter": 122.8
+            },
+            {
+              "page": {
+                "firstPaint": 308,
+                "open": 2559,
+                "readyAfter": 135
+              },
+              "durationSeconds": 63.261,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.139,
+              "privateMiBBefore": 430.4,
+              "privateMiBAfter": 259.7,
+              "summedWorkingSetsMiBAfter": 504.2,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [8.22,6.68,6.64],
+              "gpuPrivateMiBAfter": 130.1
+            }
+          ],
+          "median": {
+            "privateMiBBefore": 429.6,
+            "privateMiBAfter": 250.8,
+            "summedWorkingSetsMiBAfter": 495.6,
+            "normalizedCpuPercent": 0.131,
+            "hostNormalizedCpuPercent": 0
+          },
+          "range": [248.6,259.7]
+        },
+        "delivery": {
+          "raw": [
+            {
+              "page": {
+                "firstPaint": 236,
+                "open": 2405,
+                "readyAfter": 124
+              },
+              "durationSeconds": 65.989,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.152,
+              "privateMiBBefore": 388.7,
+              "privateMiBAfter": 270.2,
+              "summedWorkingSetsMiBAfter": 512.5,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [6.72,6.57,6.54],
+              "gpuPrivateMiBAfter": 144.2
+            },
+            {
+              "page": {
+                "firstPaint": 244,
+                "open": 2308,
+                "readyAfter": 120
+              },
+              "durationSeconds": 62.989,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.138,
+              "privateMiBBefore": 385.9,
+              "privateMiBAfter": 263.3,
+              "summedWorkingSetsMiBAfter": 510.2,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [6.86,6.7,6.68],
+              "gpuPrivateMiBAfter": 129.7
+            },
+            {
+              "page": {
+                "firstPaint": 240,
+                "open": 2290,
+                "readyAfter": 144
+              },
+              "durationSeconds": 61.935,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.117,
+              "privateMiBBefore": 395.8,
+              "privateMiBAfter": 266.9,
+              "summedWorkingSetsMiBAfter": 513.2,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [7.02,6.86,6.84],
+              "gpuPrivateMiBAfter": 135.4
+            }
+          ],
+          "median": {
+            "privateMiBBefore": 388.7,
+            "privateMiBAfter": 266.9,
+            "summedWorkingSetsMiBAfter": 512.5,
+            "normalizedCpuPercent": 0.138,
+            "hostNormalizedCpuPercent": 0
+          },
+          "range": [263.3,270.2]
+        }
+      },
+      "immediate": {
+        "base": {
+          "raw": [
+            {
+              "durationSeconds": 62.296,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.132,
+              "privateMiBBefore": 337.2,
+              "privateMiBAfter": 243.4,
+              "summedWorkingSetsMiBAfter": 478,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [6.3,5.73,5.72]
+            },
+            {
+              "durationSeconds": 62.859,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.143,
+              "privateMiBBefore": 349.1,
+              "privateMiBAfter": 251.4,
+              "summedWorkingSetsMiBAfter": 484.2,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [7.5,7,6.98],
+              "gpuPrivateMiBAfter": 123.9
+            },
+            {
+              "durationSeconds": 63.015,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.13,
+              "privateMiBBefore": 346.5,
+              "privateMiBAfter": 246.1,
+              "summedWorkingSetsMiBAfter": 481,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [7.38,6.9,6.88],
+              "gpuPrivateMiBAfter": 119
+            }
+          ],
+          "median": {
+            "privateMiBBefore": 346.5,
+            "privateMiBAfter": 246.1,
+            "summedWorkingSetsMiBAfter": 481,
+            "normalizedCpuPercent": 0.132,
+            "hostNormalizedCpuPercent": 0
+          },
+          "range": [243.4,251.4]
+        },
+        "delivery": {
+          "raw": [
+            {
+              "durationSeconds": 62.92,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.147,
+              "privateMiBBefore": 402,
+              "privateMiBAfter": 281,
+              "summedWorkingSetsMiBAfter": 510.3,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [5.93,5.77,5.75],
+              "gpuPrivateMiBAfter": 157.2
+            },
+            {
+              "durationSeconds": 63.003,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.16,
+              "privateMiBBefore": 400.6,
+              "privateMiBAfter": 280.1,
+              "summedWorkingSetsMiBAfter": 473.8,
+              "hostNormalizedCpuPercent": 0,
+              "hostPrivateWorkingSetMiB": [5.57,5.41,5.39],
+              "gpuPrivateMiBAfter": 157.2
+            },
+            {
+              "durationSeconds": 62.771,
+              "stableProcesses": 7,
+              "processesBefore": 7,
+              "processesAfter": 7,
+              "normalizedCpuPercent": 0.17,
+              "privateMiBBefore": 401.9,
+              "privateMiBAfter": 282.7,
+              "summedWorkingSetsMiBAfter": 489.1,
+              "hostNormalizedCpuPercent": 0.00163220338983051,
+              "hostPrivateWorkingSetMiB": [5.77,5.63,5.61],
+              "gpuPrivateMiBAfter": 156.4
+            }
+          ],
+          "median": {
+            "privateMiBBefore": 401.9,
+            "privateMiBAfter": 281,
+            "summedWorkingSetsMiBAfter": 489.1,
+            "normalizedCpuPercent": 0.16,
+            "hostNormalizedCpuPercent": 0
+          },
+          "range": [280.1,282.7]
+        }
+      }
+    },
+    "independentQuickPreview": {
+      "actions": [
+        "Esc",
+        "Space",
+        "WM_CLOSE"
+      ],
+      "fixture": "1920x1080 PNG",
+      "pixelSamplingMs": 40,
+      "visibleByMs": [168,154,135],
+      "exitMs": [25,19,21],
+      "exeSha256": "c1f5fd8eeb17972e48450dc4aa8e0d99cf81855ab6479e6cd309089aa4aa5aea",
+      "note": "Visible-pixel sampling of the native Rune path in the preceding build. The only subsequent application change was the TypeScript directory-launch path, which does not run in Rune."
+    },
+    "homeFirstContent": {
+      "description": "Fresh app + WebView2 test data folder. Milliseconds from spawn() request to the document first-contentful-paint mark. Hidden view, instrumentation enabled. Cannot measure physical presentation.",
+      "base": {
+        "medianFirstContentMs": 1065,
+        "samples": [
+          {
+            "spawnToTimeOriginMs": 769,
+            "firstContentMs": 1073,
+            "homeDomObservedMs": 997
+          },
+          {
+            "spawnToTimeOriginMs": 684,
+            "firstContentMs": 1008,
+            "homeDomObservedMs": 931
+          },
+          {
+            "spawnToTimeOriginMs": 757,
+            "firstContentMs": 1065,
+            "homeDomObservedMs": 977
+          },
+          {
+            "spawnToTimeOriginMs": 780,
+            "firstContentMs": 1116,
+            "homeDomObservedMs": 1025
+          },
+          {
+            "spawnToTimeOriginMs": 752,
+            "firstContentMs": 1068,
+            "homeDomObservedMs": 984
+          },
+          {
+            "spawnToTimeOriginMs": 847,
+            "firstContentMs": 1163,
+            "homeDomObservedMs": 1082
+          },
+          {
+            "spawnToTimeOriginMs": 574,
+            "firstContentMs": 846,
+            "homeDomObservedMs": 775
+          },
+          {
+            "spawnToTimeOriginMs": 782,
+            "firstContentMs": 1166,
+            "homeDomObservedMs": 1084
+          },
+          {
+            "spawnToTimeOriginMs": 669,
+            "firstContentMs": 989,
+            "homeDomObservedMs": 912
+          },
+          {
+            "spawnToTimeOriginMs": 684,
+            "firstContentMs": 1040,
+            "homeDomObservedMs": 968
+          }
+        ]
+      },
+      "delivery": {
+        "medianFirstContentMs": 1000,
+        "samples": [
+          {
+            "spawnToTimeOriginMs": 825,
+            "firstContentMs": 1093,
+            "homeDomObservedMs": 1160
+          },
+          {
+            "spawnToTimeOriginMs": 700,
+            "firstContentMs": 1016,
+            "homeDomObservedMs": 1083
+          },
+          {
+            "spawnToTimeOriginMs": 666,
+            "firstContentMs": 902,
+            "homeDomObservedMs": 947
+          },
+          {
+            "spawnToTimeOriginMs": 718,
+            "firstContentMs": 998,
+            "homeDomObservedMs": 1044
+          },
+          {
+            "spawnToTimeOriginMs": 836,
+            "firstContentMs": 1108,
+            "homeDomObservedMs": 1159
+          },
+          {
+            "spawnToTimeOriginMs": 806,
+            "firstContentMs": 1042,
+            "homeDomObservedMs": 1087
+          },
+          {
+            "spawnToTimeOriginMs": 736,
+            "firstContentMs": 1000,
+            "homeDomObservedMs": 1031
+          },
+          {
+            "spawnToTimeOriginMs": 735,
+            "firstContentMs": 959,
+            "homeDomObservedMs": 999
+          },
+          {
+            "spawnToTimeOriginMs": 821,
+            "firstContentMs": 1073,
+            "homeDomObservedMs": 1109
+          },
+          {
+            "spawnToTimeOriginMs": 645,
+            "firstContentMs": 901,
+            "homeDomObservedMs": 950
+          }
+        ]
+      }
+    },
+    "directFolderLaunch": {
+      "description": "Process launch with an absolute folder path. Select the first item and wait for the first animation callback after every image thumbnail has non-zero natural width. Driver waits included. Six entries, either 5 JPEG + MOV or copies of a 12 MP JPEG. FCP may precede folder readiness. Tests in isolated hidden profiles.",
+      "base": {
+        "exeSha256": "0a662f101a13ac74019cc878485a019edba7ccac8fb0fcda2fa731d95ccc613c",
+        "mixed": {
+          "medianMs": 1148,
+          "p95Ms": 1381,
+          "postNavigationMedianMs": 373,
+          "samples": [
+            {
+              "firstContentMs": 1153,
+              "spawnToTimeOriginMs": 733,
+              "postNavigationFrameMs": 415,
+              "nextFrameMs": 1148,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1039,
+              "spawnToTimeOriginMs": 691,
+              "postNavigationFrameMs": 346,
+              "nextFrameMs": 1037,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1056,
+              "spawnToTimeOriginMs": 748,
+              "postNavigationFrameMs": 303,
+              "nextFrameMs": 1051,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 973,
+              "spawnToTimeOriginMs": 605,
+              "postNavigationFrameMs": 455,
+              "nextFrameMs": 1060,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1140,
+              "spawnToTimeOriginMs": 756,
+              "postNavigationFrameMs": 389,
+              "nextFrameMs": 1145,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1340,
+              "spawnToTimeOriginMs": 852,
+              "postNavigationFrameMs": 492,
+              "nextFrameMs": 1344,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 899,
+              "spawnToTimeOriginMs": 607,
+              "postNavigationFrameMs": 289,
+              "nextFrameMs": 896,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 949,
+              "spawnToTimeOriginMs": 653,
+              "postNavigationFrameMs": 290,
+              "nextFrameMs": 943,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1134,
+              "spawnToTimeOriginMs": 814,
+              "postNavigationFrameMs": 319,
+              "nextFrameMs": 1133,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1152,
+              "spawnToTimeOriginMs": 796,
+              "postNavigationFrameMs": 443,
+              "nextFrameMs": 1239,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1380,
+              "spawnToTimeOriginMs": 928,
+              "postNavigationFrameMs": 532,
+              "nextFrameMs": 1460,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1253,
+              "spawnToTimeOriginMs": 805,
+              "postNavigationFrameMs": 449,
+              "nextFrameMs": 1254,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1195,
+              "spawnToTimeOriginMs": 839,
+              "postNavigationFrameMs": 348,
+              "nextFrameMs": 1187,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1379,
+              "spawnToTimeOriginMs": 891,
+              "postNavigationFrameMs": 490,
+              "nextFrameMs": 1381,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1232,
+              "spawnToTimeOriginMs": 876,
+              "postNavigationFrameMs": 364,
+              "nextFrameMs": 1240,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1168,
+              "spawnToTimeOriginMs": 756,
+              "postNavigationFrameMs": 405,
+              "nextFrameMs": 1161,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1213,
+              "spawnToTimeOriginMs": 865,
+              "postNavigationFrameMs": 351,
+              "nextFrameMs": 1216,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1063,
+              "spawnToTimeOriginMs": 687,
+              "postNavigationFrameMs": 373,
+              "nextFrameMs": 1060,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1111,
+              "spawnToTimeOriginMs": 795,
+              "postNavigationFrameMs": 311,
+              "nextFrameMs": 1106,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1174,
+              "spawnToTimeOriginMs": 818,
+              "postNavigationFrameMs": 441,
+              "nextFrameMs": 1259,
+              "homeGraphicFetched": true
+            }
+          ]
+        },
+        "large": {
+          "medianMs": 1252,
+          "p95Ms": 1325,
+          "postNavigationMedianMs": 452,
+          "samples": [
+            {
+              "firstContentMs": 1136,
+              "spawnToTimeOriginMs": 800,
+              "postNavigationFrameMs": 452,
+              "nextFrameMs": 1252,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1152,
+              "spawnToTimeOriginMs": 816,
+              "postNavigationFrameMs": 438,
+              "nextFrameMs": 1254,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1081,
+              "spawnToTimeOriginMs": 753,
+              "postNavigationFrameMs": 399,
+              "nextFrameMs": 1152,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1257,
+              "spawnToTimeOriginMs": 853,
+              "postNavigationFrameMs": 472,
+              "nextFrameMs": 1325,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 910,
+              "spawnToTimeOriginMs": 582,
+              "postNavigationFrameMs": 393,
+              "nextFrameMs": 975,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1179,
+              "spawnToTimeOriginMs": 807,
+              "postNavigationFrameMs": 484,
+              "nextFrameMs": 1291,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1181,
+              "spawnToTimeOriginMs": 801,
+              "postNavigationFrameMs": 489,
+              "nextFrameMs": 1290,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1076,
+              "spawnToTimeOriginMs": 704,
+              "postNavigationFrameMs": 468,
+              "nextFrameMs": 1172,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1049,
+              "spawnToTimeOriginMs": 745,
+              "postNavigationFrameMs": 369,
+              "nextFrameMs": 1114,
+              "homeGraphicFetched": true
+            },
+            {
+              "firstContentMs": 1142,
+              "spawnToTimeOriginMs": 770,
+              "postNavigationFrameMs": 511,
+              "nextFrameMs": 1281,
+              "homeGraphicFetched": true
+            }
+          ]
+        }
+      },
+      "delivery": {
+        "exeSha256": "133fe997812fcd9eeb5ced0ff6a7ebee11d4b4e87e435d3fe24a064438c0bd28",
+        "mixed": {
+          "medianMs": 1108,
+          "p95Ms": 1330,
+          "postNavigationMedianMs": 372,
+          "samples": [
+            {
+              "firstContentMs": 1140,
+              "spawnToTimeOriginMs": 876,
+              "postNavigationFrameMs": 454,
+              "nextFrameMs": 1330,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1064,
+              "spawnToTimeOriginMs": 788,
+              "postNavigationFrameMs": 389,
+              "nextFrameMs": 1177,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 957,
+              "spawnToTimeOriginMs": 709,
+              "postNavigationFrameMs": 347,
+              "nextFrameMs": 1056,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 842,
+              "spawnToTimeOriginMs": 610,
+              "postNavigationFrameMs": 393,
+              "nextFrameMs": 1003,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 915,
+              "spawnToTimeOriginMs": 671,
+              "postNavigationFrameMs": 437,
+              "nextFrameMs": 1108,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1331,
+              "spawnToTimeOriginMs": 947,
+              "postNavigationFrameMs": 639,
+              "nextFrameMs": 1586,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 982,
+              "spawnToTimeOriginMs": 738,
+              "postNavigationFrameMs": 426,
+              "nextFrameMs": 1164,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1042,
+              "spawnToTimeOriginMs": 782,
+              "postNavigationFrameMs": 354,
+              "nextFrameMs": 1136,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 972,
+              "spawnToTimeOriginMs": 736,
+              "postNavigationFrameMs": 318,
+              "nextFrameMs": 1054,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1033,
+              "spawnToTimeOriginMs": 765,
+              "postNavigationFrameMs": 371,
+              "nextFrameMs": 1136,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 981,
+              "spawnToTimeOriginMs": 737,
+              "postNavigationFrameMs": 354,
+              "nextFrameMs": 1091,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 926,
+              "spawnToTimeOriginMs": 670,
+              "postNavigationFrameMs": 459,
+              "nextFrameMs": 1129,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 963,
+              "spawnToTimeOriginMs": 739,
+              "postNavigationFrameMs": 316,
+              "nextFrameMs": 1055,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 890,
+              "spawnToTimeOriginMs": 618,
+              "postNavigationFrameMs": 372,
+              "nextFrameMs": 990,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 968,
+              "spawnToTimeOriginMs": 744,
+              "postNavigationFrameMs": 403,
+              "nextFrameMs": 1147,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1036,
+              "spawnToTimeOriginMs": 768,
+              "postNavigationFrameMs": 366,
+              "nextFrameMs": 1134,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 803,
+              "spawnToTimeOriginMs": 583,
+              "postNavigationFrameMs": 403,
+              "nextFrameMs": 986,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 853,
+              "spawnToTimeOriginMs": 625,
+              "postNavigationFrameMs": 304,
+              "nextFrameMs": 929,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 976,
+              "spawnToTimeOriginMs": 740,
+              "postNavigationFrameMs": 426,
+              "nextFrameMs": 1166,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 959,
+              "spawnToTimeOriginMs": 735,
+              "postNavigationFrameMs": 320,
+              "nextFrameMs": 1055,
+              "homeGraphicFetched": false
+            }
+          ]
+        },
+        "large": {
+          "medianMs": 1114,
+          "p95Ms": 1436,
+          "postNavigationMedianMs": 370,
+          "samples": [
+            {
+              "firstContentMs": 960,
+              "spawnToTimeOriginMs": 688,
+              "postNavigationFrameMs": 370,
+              "nextFrameMs": 1058,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1122,
+              "spawnToTimeOriginMs": 830,
+              "postNavigationFrameMs": 421,
+              "nextFrameMs": 1251,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 892,
+              "spawnToTimeOriginMs": 660,
+              "postNavigationFrameMs": 324,
+              "nextFrameMs": 984,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 962,
+              "spawnToTimeOriginMs": 698,
+              "postNavigationFrameMs": 416,
+              "nextFrameMs": 1114,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 975,
+              "spawnToTimeOriginMs": 747,
+              "postNavigationFrameMs": 310,
+              "nextFrameMs": 1057,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 916,
+              "spawnToTimeOriginMs": 660,
+              "postNavigationFrameMs": 359,
+              "nextFrameMs": 1019,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1051,
+              "spawnToTimeOriginMs": 795,
+              "postNavigationFrameMs": 343,
+              "nextFrameMs": 1138,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1171,
+              "spawnToTimeOriginMs": 847,
+              "postNavigationFrameMs": 430,
+              "nextFrameMs": 1277,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1026,
+              "spawnToTimeOriginMs": 698,
+              "postNavigationFrameMs": 426,
+              "nextFrameMs": 1124,
+              "homeGraphicFetched": false
+            },
+            {
+              "firstContentMs": 1319,
+              "spawnToTimeOriginMs": 983,
+              "postNavigationFrameMs": 453,
+              "nextFrameMs": 1436,
+              "homeGraphicFetched": false
+            }
+          ]
+        }
+      }
+    },
+    "desktopVideoGrid": {
+      "description": "2 s after first contentful paint. 100 copies of a 640×480, 3 s H.264/AAC MP4. Six one-viewport scrolls at 1 s intervals. Private bytes of the app and its own WebView2 process group. Last observation after another 60 s. Videos and canvases counted inside the media pane.",
+      "clipSha256": "db8bac7ea6d25b3848dce79089166a5bb6ce75e0d31b3092e81eda1d35187ac3",
+      "base": {
+        "medianMiB": {
+          "list": 518.2,
+          "grid": 668.6,
+          "scrolled": 744.7,
+          "idle": 582.5
+        },
+        "rows": [
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 0,
+              "videosWithSource": 9,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 531.7
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 0,
+              "videosWithSource": 24,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 657.9
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 747.3
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 591.5
+            }
+          },
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 0,
+              "videosWithSource": 9,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 509.1
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 0,
+              "videosWithSource": 24,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 668.6
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 744.7
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 582.5
+            }
+          },
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 0,
+              "videosWithSource": 9,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 518.2
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 0,
+              "videosWithSource": 24,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 697.6
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 739.5
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 0,
+              "videosWithSource": 22,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 581.6
+            }
+          }
+        ]
+      },
+      "delivery": {
+        "medianMiB": {
+          "list": 405.1,
+          "grid": 392.7,
+          "scrolled": 492.6,
+          "idle": 414.3
+        },
+        "rows": [
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 9,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 405.1
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 24,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 404.9
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 492.6
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 414.3
+            }
+          },
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 9,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 385.7
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 24,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 392.7
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 464
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 412.1
+            }
+          },
+          {
+            "list": {
+              "visible": 9,
+              "ready": 9,
+              "canvases": 9,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 418.7
+            },
+            "grid": {
+              "visible": 24,
+              "ready": 24,
+              "canvases": 24,
+              "videosWithSource": 0,
+              "scrollTop": 0,
+              "processes": 7,
+              "privateMiB": 359.2
+            },
+            "scrolled": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 523.7
+            },
+            "idle": {
+              "visible": 22,
+              "ready": 22,
+              "canvases": 40,
+              "videosWithSource": 0,
+              "scrollTop": 2467,
+              "processes": 7,
+              "privateMiB": 414.6
+            }
+          }
+        ]
+      }
+    },
+    "repeatPlayback": {
+      "description": "50 repetitions in one application per version. Open one MOV, wait until playback position is positive, close it and select a static JPEG. Elapsed times include driver commands and waits. Take snapshots with no manual collection after cycles 1/10/25/50 and idle another minute. Private resident working set from Win32_PerfFormattedData_PerfProc_Process.",
+      "base": {
+        "startPlayP50Ms": 33,
+        "startPlayP95Ms": 50,
+        "returnToImageP50Ms": 129,
+        "returnToImageP95Ms": 138,
+        "series": {
+          "library": {
+            "groupPrivateMiB": 380,
+            "privateWorkingSetMiB": 258.3,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          },
+          "cycle1": {
+            "groupPrivateMiB": 415.9,
+            "privateWorkingSetMiB": 314.7,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          },
+          "cycle10": {
+            "groupPrivateMiB": 442.7,
+            "privateWorkingSetMiB": 351.2,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          },
+          "cycle25": {
+            "groupPrivateMiB": 496.2,
+            "privateWorkingSetMiB": 401.7,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          },
+          "cycle50": {
+            "groupPrivateMiB": 572.1,
+            "privateWorkingSetMiB": 469.9,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          },
+          "idle": {
+            "groupPrivateMiB": 482.1,
+            "privateWorkingSetMiB": 382.5,
+            "activeVideoSources": 1,
+            "posters": 0,
+            "processCount": 7
+          }
+        },
+        "startPlayMs": [132,42,34,40,35,34,40,35,35,33,42,34,35,41,33,41,35,32,32,33,33,29,33,33,32,38,31,48,33,41,39,41,31,30,30,50,28,41,30,29,32,29,32,28,29,33,35,34,57,31],
+        "returnToImageMs": [138,130,138,138,127,128,129,135,134,138,132,137,133,136,129,134,129,159,132,129,125,125,125,124,124,131,125,126,129,134,132,131,129,124,157,129,126,131,126,128,126,132,124,129,125,121,129,129,129,129]
+      },
+      "delivery": {
+        "startPlayP50Ms": 42,
+        "startPlayP95Ms": 72,
+        "returnToImageP50Ms": 14,
+        "returnToImageP95Ms": 22,
+        "series": {
+          "library": {
+            "groupPrivateMiB": 377.9,
+            "privateWorkingSetMiB": 267.1,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          },
+          "cycle1": {
+            "groupPrivateMiB": 394.8,
+            "privateWorkingSetMiB": 291.2,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          },
+          "cycle10": {
+            "groupPrivateMiB": 347,
+            "privateWorkingSetMiB": 256.4,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          },
+          "cycle25": {
+            "groupPrivateMiB": 361.7,
+            "privateWorkingSetMiB": 279.1,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          },
+          "cycle50": {
+            "groupPrivateMiB": 390.7,
+            "privateWorkingSetMiB": 300.7,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          },
+          "idle": {
+            "groupPrivateMiB": 296.1,
+            "privateWorkingSetMiB": 222.6,
+            "activeVideoSources": 0,
+            "posters": 1,
+            "processCount": 7
+          }
+        },
+        "startPlayMs": [169,72,37,52,45,42,35,52,42,51,64,35,42,38,48,35,38,42,41,34,32,42,35,56,49,51,50,57,43,76,58,66,51,49,40,35,34,41,42,35,41,35,31,42,48,36,43,42,37,40],
+        "returnToImageMs": [19,15,15,11,15,11,15,11,17,16,20,16,11,15,11,17,14,10,10,14,12,10,14,17,11,22,26,17,16,23,18,19,19,18,12,16,14,12,10,15,11,14,12,15,18,14,13,9,14,13]
+      },
+      "extended": {
+        "description": "Separate 200-cycle run of the new build using weak references and DOM counters. Natural memory readings only. A final diagnostic JavaScript garbage collection verifies reachability. That post-collection memory reading is excluded.",
+        "natural": {
+          "library": {
+            "rendererPrivateMiB": 56.6,
+            "trackedPlayers": 0,
+            "uncollectedPlayers": 0
+          },
+          "cycle1": {
+            "rendererPrivateMiB": 60.4,
+            "trackedPlayers": 1,
+            "uncollectedPlayers": 1
+          },
+          "cycle25": {
+            "rendererPrivateMiB": 85.8,
+            "trackedPlayers": 25,
+            "uncollectedPlayers": 25
+          },
+          "cycle50": {
+            "rendererPrivateMiB": 115.7,
+            "trackedPlayers": 50,
+            "uncollectedPlayers": 50
+          },
+          "cycle100": {
+            "rendererPrivateMiB": 118.5,
+            "trackedPlayers": 100,
+            "uncollectedPlayers": 0
+          },
+          "cycle150": {
+            "rendererPrivateMiB": 118.7,
+            "trackedPlayers": 150,
+            "uncollectedPlayers": 7
+          },
+          "cycle200": {
+            "rendererPrivateMiB": 121.2,
+            "trackedPlayers": 200,
+            "uncollectedPlayers": 4
+          },
+          "settled": {
+            "rendererPrivateMiB": 121.2,
+            "trackedPlayers": 200,
+            "uncollectedPlayers": 4
+          }
+        },
+        "afterCollectionAlive": 0
+      }
+    },
+    "firstImportInFreshEdgeMs": [124,115.1,137.6,149.8,122.3],
+    "unconfiguredFfmpegViewerRuns": 12,
+    "portableZipSha256": "106822f2272f40671cd644a111d3256b5be6c3973078148106149d41ff348091",
+    "viewerTauri": {
+      "exitCode": 0,
+      "stderrBytes": 0,
+      "navigationBurst": 70,
+      "videoCancellationOrSupersession": 5,
+      "folderSkipsHomeGraphic": true,
+      "missingPathRecovery": true
+    },
+    "interface": {
+      "interactiveWidths": [320,375,414,420,680,681,768,800,801,900,1120,1440],
+      "deviceScales": [1,1.25,1.5],
+      "textTokenPairsEachTheme": 21,
+      "minimumContrast": {
+        "light": 5.2,
+        "dark": 5.5
+      },
+      "touchAndMouse": true,
+      "forcedColors": true
+    }
+  },
+  "builds": {
+    "base": {
+      "exeSha256": "0a662f101a13ac74019cc878485a019edba7ccac8fb0fcda2fa731d95ccc613c",
+      "decodedWidths": {
+        "2560": 20
+      },
+      "desktop": {
+        "scan1000": {
+          "n": 20,
+          "p50": 9.3,
+          "p95": 11.7,
+          "sizeOrRows": 183054
+        },
+        "scan20001": {
+          "n": 20,
+          "p50": 103.2,
+          "p95": 124.9,
+          "sizeOrRows": 3680053
+        },
+        "thumbnail": {
+          "n": 20,
+          "p50": 56.8,
+          "p95": 65.1,
+          "sizeOrRows": 36565
+        },
+        "cached": {
+          "n": 20,
+          "p50": 3.4,
+          "p95": 4,
+          "sizeOrRows": 36565
+        },
+        "inspector": {
+          "n": 20,
+          "p50": 362,
+          "p95": 394.2,
+          "sizeOrRows": 6004570
+        },
+        "open1000": {
+          "n": 20,
+          "p50": 19.2,
+          "p95": 23.4,
+          "sizeOrRows": 12
+        },
+        "open20001": {
+          "n": 20,
+          "p50": 111.3,
+          "p95": 128.7,
+          "sizeOrRows": 11
+        },
+        "search": {
+          "n": 20,
+          "p50": 33.6,
+          "p95": 34.8
+        },
+        "firstPreview": {
+          "n": 20,
+          "p50": 479.2,
+          "p95": 554
+        },
+        "finalPreview": {
+          "n": 20,
+          "p50": 479.2,
+          "p95": 554.1,
+          "sizeOrRows": 2560
+        },
+        "decodedPreview": {
+          "n": 20,
+          "p50": 516.9,
+          "p95": 584.7,
+          "sizeOrRows": 2560
+        },
+        "remux": {
+          "n": 20,
+          "p50": 192.6,
+          "p95": 197.6
+        },
+        "transcode": {
+          "n": 20,
+          "p50": 192.5,
+          "p95": 199.4
+        }
+      },
+      "browser": {
+        "dropHandler20000Ms": {
+          "n": 20,
+          "p50": 4522.5,
+          "p95": 4903
+        },
+        "import20000Ms": {
+          "n": 20,
+          "p50": 4522.5,
+          "p95": 4903.1
+        },
+        "maxFrameGap20000Ms": {
+          "n": 20,
+          "p50": 4623.8,
+          "p95": 5004.3
+        },
+        "audioObjectUrls": {
+          "n": 20,
+          "p50": 20000,
+          "p95": 20000
+        },
+        "searchDomMs": {
+          "n": 420,
+          "p50": 33.8,
+          "p95": 36.1
+        },
+        "searchNextFrameMs": {
+          "n": 420,
+          "p50": 33.9,
+          "p95": 36.2
+        },
+        "arrowHandlerMs": {
+          "n": 800,
+          "p50": 0.7,
+          "p95": 1
+        },
+        "mountedAtEnd": {
+          "n": 20,
+          "p50": 12,
+          "p95": 12
+        },
+        "dropHandler1000Ms": {
+          "n": 20,
+          "p50": 360.6,
+          "p95": 394.5
+        },
+        "import1000Ms": {
+          "n": 20,
+          "p50": 361.1,
+          "p95": 395.1
+        },
+        "maxFrameGap1000Ms": {
+          "n": 20,
+          "p50": 367,
+          "p95": 402
+        },
+        "imageObjectUrls": {
+          "n": 20,
+          "p50": 1000,
+          "p95": 1000
+        },
+        "inspectLoadedMs": {
+          "n": 240,
+          "p50": 104.8,
+          "p95": 764.3
+        },
+        "quickLoadedMs": {
+          "n": 400,
+          "p50": 1.9,
+          "p95": 2.7
+        },
+        "dropHandler1Ms": {
+          "n": 20,
+          "p50": 9.8,
+          "p95": 10.6
+        },
+        "import1Ms": {
+          "n": 20,
+          "p50": 9.8,
+          "p95": 10.7
+        },
+        "maxFrameGap1Ms": {
+          "n": 20,
+          "p50": 10.5,
+          "p95": 11.6
+        },
+        "remainingObjectUrls": {
+          "n": 20,
+          "p50": 1,
+          "p95": 1
+        }
+      },
+      "observations": {
+        "desktop": {
+          "scan1000": [11.7,8.4,9.2,7.9,10.1,19.8,9.9,8.6,9.3,9.3,9,9.7,10,8.9,8.8,10.6,9.4,11.1,8.3,10.9],
+          "scan20001": [100,102.9,99.6,107.1,111.5,102.8,106.7,124.8,125,120.4,124.9,112.9,103.3,103.2,104.3,92,88.1,90.8,90.1,83.8],
+          "thumbnail": [59.8,58.3,57.4,65.2,55.7,56.7,49.8,56.8,51.7,51.6,57.9,63.7,61.4,65.1,61.9,59.1,55.1,53.2,52.9,51.7],
+          "cached": [3.2,2.9,3.7,4,3.6,3.2,3.3,3.9,4,4,3.4,3.9,3.4,3.5,3.2,3.5,3.3,3.8,3.2,3.2],
+          "inspector": [302.1,362,396.4,367.9,376.9,393.4,383,394.2,384.8,374.1,359.6,342.2,355.3,351.2,368,361.7,341.3,373.3,350.6,358],
+          "open1000": [73.2,22.9,23.4,22.4,20.9,22.6,19.5,16.1,16.2,18.8,19.6,16.9,19.2,18.6,17.1,17.4,15.4,16.2,22.2,21.6],
+          "open20001": [128.7,110.5,131.4,122.5,123,116.9,118.1,101.8,106.9,95.3,120.2,122.2,98.8,115.5,122.3,110.5,108.9,92.6,110.6,111.3],
+          "search": [34.9,33.8,33.5,33.7,33.9,33.9,33.5,34.8,32.8,34,32.9,33.2,33.6,33.2,33.3,34.6,33.7,33.3,34.1,33.4],
+          "firstPreview": [517.8,479.6,466.2,509,461.1,471.6,497.4,479.2,445.3,470,580.8,467.8,463.3,469,515.2,507.6,502.6,521.2,554,477.9],
+          "finalPreview": [517.8,479.6,466.2,509,461.2,471.6,497.5,479.2,445.4,470,580.8,467.8,463.3,469,515.2,507.6,502.6,521.2,554.1,477.9],
+          "decodedPreview": [561.7,518.8,494.4,542.1,487.2,505,531.1,516.9,479,500.4,620.3,502.9,496.8,508.6,554.4,534.7,532.7,555.6,584.7,510.8],
+          "remux": [146.1,190.8,150.9,194.9,197.6,196.8,196.6,192.6,192.7,193.3,142.6,141.4,188.4,144.7,189.1,195.5,189.9,196.1,197,198.5],
+          "transcode": [196.5,197.1,196.2,190.2,193.7,189.3,188.1,189.6,189.7,194,194.6,189,192.4,190.4,192.5,199.4,206.6,194.3,193.4,190.7]
+        },
+        "widths": [2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560],
+        "browser": {
+          "dropHandler20000Ms": [3954.5,3929.8,4300.6,4845.6,4519.4,4620.6,4569,4589.9,4522.5,3526.7,4661.1,4828.7,4265.1,4762.5,3211.7,5353.9,4302.2,4650.6,4357.1,4903],
+          "import20000Ms": [3954.7,3929.9,4300.7,4845.8,4519.5,4620.8,4569.1,4590,4522.5,3526.8,4661.2,4828.9,4265.1,4762.6,3211.7,5354,4302.4,4650.7,4357.2,4903.1],
+          "maxFrameGap20000Ms": [4027.3,4031.1,4402.1,4947,4620.7,4722,4670.3,4691.2,4623.8,3597.2,4762.3,4930,4366.9,4863.8,3288.1,5455.6,4403.7,4752.1,4434.5,5004.3],
+          "audioObjectUrls": [20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000,20000],
+          "searchDomMs": [34,36.7,33.4,34.5,32.7,35.3,32.7,34.1,32.3,34.1,32.1,36.2,35.1,34.3,32.5,37.5,32.5,34.6,32.8,33.3,32.7,34,34.7,32.4,34.2,32.6,33.5,34.1,36.1,33.9,35,33.1,36.1,32.6,34.4,32.7,34.8,32.9,33.7,33.1,34.5,35,33,33.8,33.7,35.2,33.7,34.9,33.4,33.8,33.7,35.6,33,35.8,33.2,34.4,33.7,36.6,33.6,35.6,34,34.5,34.5,33.2,34,32,34,32.8,34.2,33.1,33,33.1,33.9,32.1,33,33.6,33.7,32.9,33.8,34.4,34.5,32.7,33.9,33.9,33.2,35,32.3,32.9,33.4,33.7,33.2,34.2,32.5,33.8,33.6,33.7,32.6,33.3,32.4,33.8,33,35.1,33.3,34.1,32.4,33.7,33.8,33.9,35.1,33.2,34.4,32.7,34.6,33.3,33.7,33.6,33.4,33.8,33.8,34.9,34.6,33.9,34.3,33.5,34.1,34.5,34.9,34.4,32.2,33.5,33,34.8,32.9,33.1,32.9,34.1,32.8,34.3,33.1,33.2,33.6,34.1,33.3,34.7,32.7,34.6,33.7,33,35,32.7,34.3,33.1,34.1,32.8,34.1,33.4,34.3,32.7,34.5,33.3,32.9,34.3,33.4,32.7,34.4,33,35.1,33.6,33,33.7,32.5,36.4,33.1,34.6,33.4,34.9,33.8,34.2,32.2,33,32.5,34.8,33.6,33.9,32.7,35.3,34.3,34.8,33.5,32,33.3,32.9,33.8,32.3,34.3,32.8,33.2,33,34.2,33,34,32.7,33.7,32.4,33.8,33,32.9,33.1,33,32.9,34.1,35.9,34,36.1,34.7,34.2,33.4,35.4,33.5,33.1,33.1,34.3,32.1,34.8,32.9,34.6,34.1,33.4,34.1,33.8,34.8,32.9,33.5,33.3,36.5,33.3,36.9,33.4,33.6,34.1,36.8,32.7,33.9,33.6,38.1,32.6,36.1,33.2,35.6,32.2,35.9,35,37.3,34.3,33.4,34.6,34.1,36.1,34,35.3,33.1,33.5,34.1,34.9,32.4,35.8,32.8,35.1,33.6,35.1,33.5,35.9,33.4,33.5,34.6,32.6,34.1,33.1,34,33,34.8,32.8,33.8,33.9,33.4,32.8,33.2,33.8,35.9,34.6,35.8,34.5,36,34.2,37.6,34.3,32.5,33.5,32.7,33.6,32.2,33.8,32.8,34.5,33.8,34.2,32.3,34.1,32.6,34.1,32.7,33.7,32.3,33.8,33.3,35.4,35.9,34.4,34.7,33.5,36.3,34.9,36.2,34.1,34.4,33.9,36,34,36,33.8,35.8,34.1,35.2,33,35,35.7,36.3,33.6,33.8,35.5,33.4,35.3,33,34.7,34.3,35.5,33.5,35,34.2,34.4,33.1,34.7,33.6,36.1,34.1,35.4,35.1,33.7,34.2,32.4,34.5,33,34,33.3,33.5,33.3,33.9,32.8,33.5,33.4,34.2,33,35.3,33.1,34.3,32.5,34,34.8,33.8,35.1,34.1,34.8,33.5,34.2,32.5,35.3,32.4,35.7,32.8,34.1,32.7,33.7,33,36,33.8,36.3,32.9,36.4,34.6,33.5,36.9,33.2,34.7,32.7,35.2,33.7,35.2,32.1,34.1,33,35.3,33.2,35.4,32.7,34.2,33.7,35.2,33,35.8,32.7],
+          "searchNextFrameMs": [34,36.7,33.4,34.5,32.8,35.4,32.7,34.2,32.4,34.1,32.1,36.2,35.2,34.4,32.6,37.6,32.5,34.6,32.9,33.3,32.7,34,34.8,32.6,34.2,32.6,33.6,34.1,36.1,33.9,35.2,33.2,36.3,32.7,34.4,32.7,34.9,33,33.9,33.3,34.6,35.1,33.1,33.8,33.8,35.3,33.7,35,33.4,33.8,33.7,35.7,33,35.9,33.3,34.4,33.7,36.7,33.6,35.7,34.1,34.5,34.5,33.3,34,32.1,34,32.8,34.2,33.1,33.1,33.2,33.9,32.2,33.1,33.6,33.8,32.9,33.8,34.5,34.5,32.7,34,33.9,33.2,35,32.3,33,33.4,33.7,33.2,34.2,32.5,33.8,33.7,33.7,32.6,33.3,32.5,33.8,33.1,35.2,33.4,34.2,32.4,33.8,33.9,33.9,35.1,33.3,34.5,32.8,34.7,33.3,33.7,33.7,33.5,33.8,33.8,34.9,34.6,33.9,34.3,33.5,34.1,34.5,35,34.4,32.2,33.6,33.1,34.8,33,33.2,32.9,34.1,32.8,34.4,33.1,33.3,33.8,34.1,33.3,34.7,32.7,34.6,33.7,33.1,35.1,32.7,34.4,33.1,34.1,32.8,34.1,33.5,34.4,32.8,34.6,33.4,33,34.3,33.4,32.7,34.5,33,35.1,33.7,33.1,33.7,32.5,36.4,33.2,34.7,33.5,35,33.9,34.3,32.2,33.1,32.5,34.8,33.6,33.9,32.8,35.4,34.4,34.9,33.6,32,33.3,32.9,33.8,32.4,34.3,32.9,33.2,33.1,34.3,33,34,32.7,33.7,32.5,33.9,33,32.9,33.2,33,33,39.8,36,34.1,36.2,34.7,34.2,33.4,35.5,33.5,33.1,33.2,34.3,32.2,34.9,33.1,34.7,34.1,33.5,34.3,33.8,34.9,33,33.7,33.3,36.5,33.3,37,33.6,33.6,34.3,36.8,32.8,34,33.8,38.2,32.7,36.1,33.3,35.7,32.2,36,35,37.3,34.4,33.6,34.8,34.2,36.2,34,35.3,33.1,33.5,34.1,35,32.5,35.8,32.9,35.2,33.7,35.1,33.6,36,33.4,33.6,34.6,32.7,34.1,33.1,34.1,33,34.8,32.9,33.8,33.9,33.4,32.8,33.3,33.9,36,34.6,35.8,34.7,36.1,34.2,37.7,34.4,32.6,33.5,32.7,33.6,32.2,33.9,32.9,34.6,33.9,34.2,32.4,34.1,32.6,34.2,32.8,33.7,32.3,33.9,33.3,35.6,36,34.6,34.8,33.6,36.4,34.9,36.2,34.1,34.5,34,36,34.1,36.1,33.8,35.8,34.2,35.2,33,35,35.8,36.3,33.7,33.9,35.6,33.5,35.3,33,34.8,34.4,35.6,33.5,35,34.2,34.5,33.1,34.8,33.7,36.2,34.2,35.4,35.1,33.9,34.4,32.4,34.7,33,34,33.4,33.6,33.3,34,32.8,33.5,33.4,34.2,33.1,35.4,33.1,34.3,32.6,34.1,34.9,33.9,35.1,34.1,34.9,33.5,34.2,32.5,35.3,32.4,35.8,32.8,34.2,32.8,33.8,33.1,36.1,33.8,36.3,33,36.5,34.6,33.6,37,33.3,34.8,32.8,35.4,33.9,35.3,32.2,34.2,33.1,35.3,33.3,35.5,32.7,34.3,33.8,35.2,33.1,35.8,32.8],
+          "arrowHandlerMs": [1,0.8,0.7,0.6,0.6,0.7,0.6,0.6,0.8,0.7,0.9,0.6,0.6,0.5,0.9,0.6,0.7,0.6,0.6,0.6,0.5,0.7,0.9,0.9,0.6,0.7,0.7,0.6,0.8,0.5,0.7,0.5,0.8,0.6,0.7,0.5,0.6,0.6,0.5,0.6,0.9,0.7,0.7,0.7,0.6,0.6,0.7,0.7,0.7,0.7,0.6,1,0.5,0.6,0.6,0.7,0.6,0.6,0.8,0.7,0.6,0.6,0.6,0.7,0.7,0.6,0.7,0.4,0.8,0.7,0.7,0.5,0.6,0.5,0.6,0.6,0.5,0.8,0.7,0.6,0.9,0.7,0.7,0.7,1.4,1,1.4,1.1,1.1,0.6,0.8,0.8,0.8,0.7,0.8,0.8,0.9,0.8,0.7,0.8,0.8,0.9,0.8,1,0.8,0.8,0.9,0.7,1.1,0.9,0.9,0.6,0.6,0.7,0.9,0.6,0.8,0.9,0.9,0.9,0.6,0.6,0.7,0.6,0.7,0.7,0.6,0.5,0.6,0.5,0.6,0.5,0.5,0.9,0.8,0.6,0.8,0.7,0.5,0.8,0.7,0.6,0.5,0.8,0.7,0.6,0.7,0.6,0.7,0.7,0.7,0.9,0.6,0.7,0.9,0.7,0.8,0.6,0.7,0.5,0.6,0.7,0.5,0.7,0.7,0.5,0.5,0.5,0.4,0.5,0.5,0.5,0.5,0.6,0.5,0.6,0.5,0.8,0.5,0.6,0.6,0.7,0.7,0.6,0.6,0.6,0.5,0.5,0.8,0.6,0.4,0.7,0.5,0.8,0.6,0.5,0.5,0.5,0.6,0.5,0.7,0.7,0.8,0.7,0.8,0.7,0.6,0.9,0.9,0.8,0.5,0.7,0.6,0.8,0.8,0.6,0.7,1,0.7,0.7,0.8,0.7,0.8,0.6,0.9,0.7,0.5,0.7,0.6,1,0.7,0.6,0.8,0.9,0.7,0.7,0.7,0.7,0.7,0.7,0.6,0.7,0.6,0.6,0.6,0.7,0.7,0.6,0.6,0.6,0.6,0.7,0.8,0.6,0.7,0.7,0.8,0.5,0.8,0.7,0.5,0.6,0.7,0.6,0.6,0.7,0.5,0.8,0.7,0.7,0.5,0.6,0.9,0.7,0.6,0.9,0.7,0.6,0.5,0.6,0.9,0.7,0.6,0.7,0.7,0.7,0.7,0.9,0.6,0.7,0.6,0.7,0.7,0.7,0.6,0.6,0.7,0.5,0.5,0.6,0.5,0.8,0.8,0.5,0.6,0.7,0.7,0.5,0.6,0.8,0.7,0.6,0.5,0.5,0.8,0.7,0.6,0.6,0.5,0.6,0.6,0.7,0.7,0.6,0.4,0.5,0.5,0.7,0.6,0.5,0.6,0.7,0.7,0.7,0.6,1.1,0.6,0.5,0.5,0.5,0.6,0.5,0.7,0.5,0.7,0.4,0.5,0.5,0.7,0.7,0.5,0.4,0.6,0.6,0.5,0.6,0.6,0.5,0.6,0.5,0.6,0.6,0.5,0.6,0.5,0.6,0.6,0.5,0.6,0.6,0.6,0.5,0.6,0.5,0.6,0.6,0.5,0.5,0.6,0.7,0.5,0.6,0.5,0.6,0.5,0.6,0.4,0.5,0.6,0.7,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.8,1.1,1,0.8,0.5,0.6,0.8,0.7,0.7,0.5,0.7,0.9,0.6,0.7,0.6,0.6,0.8,0.7,0.7,0.7,0.8,0.7,0.7,0.7,0.7,0.9,0.7,0.9,0.7,0.7,0.8,0.6,0.7,0.7,0.8,0.6,1,0.6,0.7,0.7,0.6,0.7,0.6,0.8,0.8,0.9,0.7,0.9,0.9,1,1,0.8,0.5,0.9,1.1,0.7,0.7,0.8,0.9,0.7,0.9,0.8,1,1,0.6,0.9,0.8,0.7,0.6,0.8,0.7,0.8,0.8,1,0.8,1,1,0.7,0.7,0.9,0.7,0.6,0.8,0.7,0.7,0.8,0.8,0.7,0.8,0.8,0.7,0.7,0.6,0.6,0.5,0.6,0.6,0.8,0.8,1,0.7,0.9,0.7,0.7,0.7,0.7,0.6,0.6,0.5,0.7,0.7,0.6,0.7,0.6,0.8,0.6,0.8,0.6,0.7,0.6,0.8,0.9,0.9,0.9,1,0.7,1,0.8,0.9,0.8,0.7,0.9,0.7,0.8,0.9,0.9,0.8,0.8,0.9,0.9,0.9,1,0.7,0.9,0.9,1,1.2,1.2,0.7,0.6,0.7,0.6,0.7,0.7,0.5,0.7,0.5,0.6,0.6,0.9,0.5,0.6,0.6,0.5,0.5,0.7,0.6,0.6,0.6,0.6,0.6,0.6,0.5,0.5,0.6,0.6,0.6,0.4,0.6,0.6,0.4,0.4,0.6,0.6,0.5,0.6,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.6,0.5,0.6,0.5,0.8,0.7,0.9,0.8,1.2,0.8,0.8,0.7,1,0.9,0.6,0.7,0.9,0.9,0.7,0.8,0.7,0.9,0.7,0.9,0.9,0.7,1,0.9,0.9,1,0.9,0.6,0.7,0.7,0.7,0.8,1,1.2,0.9,0.8,0.7,1,0.9,0.8,0.7,0.7,0.6,0.8,0.7,0.8,0.6,0.7,0.8,0.8,0.7,0.9,0.9,0.8,0.8,0.8,0.6,0.8,0.9,0.8,0.7,1.2,0.8,0.6,0.7,0.6,1.2,0.8,0.7,0.5,0.8,0.7,0.8,0.5,0.9,0.8,0.6,0.7,0.7,0.8,0.9,0.7,0.7,0.9,0.7,0.7,0.5,0.7,0.9,0.7,0.8,0.8,0.6,0.7,0.8,0.6,0.7,0.4,0.7,0.7,0.7,0.7,0.6,0.7,1.1,0.7,0.7,0.6,0.6,0.8,0.8,0.6,0.6,0.7,0.8,0.7,0.6,0.5,0.8,0.5,0.8,0.6,0.8,0.7,0.8,0.8,0.7,0.6,0.7,0.6,0.6,0.7,0.8,0.7,0.7,0.9,0.6,0.5,0.5,0.6,0.5,0.8,0.6,0.8,0.6,0.7,0.7,0.7,0.8,0.6,1,0.7,0.9,0.8,0.5,0.8,0.6,0.6,0.6,0.8,0.6,0.8,0.9,0.8,0.8,0.9,1.3,0.9,0.9,0.9,1,0.8,1.1,0.9,1.4,1.1,1.1,0.9,1.1,0.9,0.8,0.9,0.9,1.3,0.6,1.3,1,0.9,1.1,0.8,0.8,0.6,0.9,0.9,0.8,1,1.1,0.9,0.9,1],
+          "mountedAtEnd": [12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12],
+          "dropHandler1000Ms": [318.9,361.7,358,360.6,359.8,372.7,345.1,373.4,355.7,302.8,352.4,394.5,367.2,374.7,276.3,397.3,365.7,357.8,394.5,380],
+          "import1000Ms": [319.4,362.1,358.2,361.1,360.2,373.1,345.5,373.7,356.3,303.2,352.9,395,367.7,375.3,276.7,398,366.1,358.1,395.1,380.5],
+          "maxFrameGap1000Ms": [326.4,370.2,363.1,367,367,378.6,351.6,380.3,361.6,308.7,359.7,401.4,372.7,380.6,281,405.4,373,363.6,402,387.2],
+          "imageObjectUrls": [1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000],
+          "inspectLoadedMs": [516,102.2,102.9,105.6,105.6,102.3,103.8,106,106.6,101.5,108.5,103.1,479.6,102.3,105,100.5,106.6,105.4,105.1,107.5,100.6,103.6,102.8,100.7,746.7,107,105.4,105,105.3,107.1,107.8,104.8,104.9,100.9,104.3,106.6,893,100.7,106.7,107,103,106.4,102.3,102.9,101,105.5,101.5,104.6,827.8,104,105.3,101.3,100.4,106.6,105.9,100.6,101.7,103.9,106.9,106.3,928.5,107.9,102,100.6,101.4,101.5,107.6,103.5,100.6,101.2,101.1,107,764.3,101.1,105.1,107,100.6,104.4,105.5,102.1,106.4,104.6,103.9,106.8,797.7,100.7,107.3,103.8,108.5,104.2,103.7,103.5,101.8,100.5,107.7,101.9,792.4,104.7,104.8,100.9,106.6,103.1,104.8,100.4,102,101.6,105,105.2,709.8,102.3,104.1,104.7,105.7,104.8,103.1,105.9,105.3,105,106.4,104.9,811.6,100.9,102.3,107,100.5,100.5,106.5,101.1,103.2,103.9,108,103.5,907.8,102.9,102.5,105.7,106.4,107,103.2,103.1,101.9,105.2,101.1,106.2,619.2,101.3,106,104.7,106,103,107.6,100.5,105.3,105.7,105.2,105.8,891.3,103.2,105.1,103.3,107.9,102,102.4,105.3,101.2,107,105.5,105.7,487.4,104.1,105.7,103.9,103.6,104.7,102.4,103.4,105.9,106.1,100.6,103.7,1064.9,107,100.5,107,100.6,100.6,100.4,101,105.2,104.9,103.6,105.3,648.4,101.3,101.3,100.5,105.6,101,101,105.7,106.5,103.8,105.3,106.5,887.2,106.3,104.2,107.2,102.7,103.8,101.9,104.5,100.5,101.8,100.3,100.5,772.8,101.5,100.3,104.7,105.7,106.2,108.2,104.2,106,107.5,101.4,105.1,878.5,104.1,105.5,106.5,106.5,106.6,106.5,108.2,102.2,105.1,100.5,106.3],
+          "quickLoadedMs": [3.3,2.1,1.7,1.9,2,2.3,1.9,1.9,2,1.7,1.7,2,1.8,1.9,1.8,1.9,1.7,1.9,2.1,1.9,2.6,1.9,2.2,1.7,1.6,2.3,1.7,1.8,1.9,2.4,2.1,2.1,1.8,1.9,2.4,2.1,2,1.9,2.5,2.5,1.8,2.1,1.5,1.8,2.5,2.2,1.9,1.9,2.2,1.8,2,1.7,1.8,1.7,1.9,1.7,1.7,1.7,2,1.7,2.3,1.8,1.8,2.4,1.7,2.1,1.9,1.6,1.8,1.7,1.6,1.6,2,1.9,2.3,1.9,2.2,1.6,2.1,1.6,2.1,2,2.1,1.9,2.2,1.8,1.6,1.9,1.8,2,1.7,1.8,1.9,1.7,1.9,1.9,1.6,1.5,1.8,1.8,2.6,2.7,2.1,1.9,2,1.5,1.8,1.8,2,1.5,1.9,1.8,1.9,1.7,1.6,1.9,1.7,1.7,1.8,1.8,1.9,2,1.9,2.4,2.3,1.9,2.5,1.8,1.9,2,2.7,2.2,2.3,2.4,1.8,2,2,2,2.6,2.6,2.2,1.9,1.7,1.7,1.8,2,1.8,1.6,1.9,1.7,2.2,1.6,1.8,1.9,1.8,2.1,1.7,2.1,2.1,1.9,1.7,1.4,1.7,1.4,1.3,1.4,1.5,1.6,1.6,1.7,1.6,1.7,1.6,1.7,1.7,1.7,1.6,1.7,1.7,1.7,1.8,1.8,1.7,2,1.8,1.6,1.8,1.7,1.7,1.5,1.8,1.7,1.7,1.6,2.3,1.5,1.6,1.7,2,1.8,2.4,2,2.2,2.4,2.4,2.4,2.2,2.3,2.4,2.3,2.2,2.3,2.6,2.4,2.2,2.6,1.9,2,2.3,2,2.7,2.3,2.3,2.5,2.3,2.6,2.7,2.6,2.4,2.7,2.2,2.4,2.6,2.4,2.9,2.2,1.7,2.5,1.8,2.4,2.4,3,2.2,1.8,2.7,2.8,2.6,2.6,2,3.1,2.8,2.9,2.8,2.5,3.3,3,2.7,2.4,1.9,2.2,2.7,2.3,2.3,2,1.8,2.3,2.3,1.7,2.4,2.5,2.5,1.8,2.2,1.8,2.4,2.1,2.3,2.4,2.4,2.4,1.7,2.1,1.5,2.2,1.8,2.2,1.8,1.9,1.9,1.9,1.7,1.7,1.6,2.4,1.5,1.8,1.8,1.8,1.6,1.7,2.9,2.4,1.8,1.9,2,2.3,2.7,1.9,2.2,1.7,2.8,2.6,1.7,1.9,2.4,2.1,2.3,2.6,3,1.8,2,1.7,2.3,1.5,2.3,2.5,1.4,1.5,1.5,1.5,2.4,1.7,2.3,1.9,1.8,2.1,1.7,1.6,2,2.4,2.5,1.8,1.8,2,1.8,1.7,1.9,1.8,1.8,2,1.9,1.8,1.9,1.8,1.9,2.2,2.8,2.1,1.8,2.3,2,1.7,2.4,1.6,1.6,2,2.2,1.7,1.6,1.7,1.8,2.3,1.6,1.7,1.8,2,1.9,2.1,1.9,1.8,2.6,2,2,2.7,2.1,1.7,2.2,1.6,1.6,1.9,1.9,1.7,1.6,1.7,1.7,2.4,1.6,1.9,1.8,2.5],
+          "dropHandler1Ms": [12.2,9.9,10.6,10.3,9.8,8.9,9.5,9.3,6.5,6.9,10,10.6,10,9.2,7.3,10.3,8.7,9.2,10.2,9.9],
+          "import1Ms": [12.3,9.9,10.7,10.4,9.8,9,9.6,9.4,6.6,6.9,10.1,10.7,10.1,9.2,7.4,10.4,8.7,9.2,10.3,9.9],
+          "maxFrameGap1Ms": [13.4,10.9,11.5,11.1,10.5,9.7,10.4,10.2,7.3,7.5,10.9,11.6,10.7,10,8,11.4,9.4,10,11.4,10.7],
+          "remainingObjectUrls": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        }
+      }
+    },
+    "delivery": {
+      "exeSha256": "133fe997812fcd9eeb5ced0ff6a7ebee11d4b4e87e435d3fe24a064438c0bd28",
+      "decodedWidths": {
+        "4000": 20
+      },
+      "desktop": {
+        "scan1000": {
+          "n": 20,
+          "p50": 5.8,
+          "p95": 9.4,
+          "sizeOrRows": 31170
+        },
+        "scan20001": {
+          "n": 20,
+          "p50": 41.4,
+          "p95": 55.8,
+          "sizeOrRows": 620170
+        },
+        "thumbnail": {
+          "n": 20,
+          "p50": 22.8,
+          "p95": 26.9,
+          "sizeOrRows": 36548
+        },
+        "cached": {
+          "n": 20,
+          "p50": 3.3,
+          "p95": 4.2,
+          "sizeOrRows": 36548
+        },
+        "inspector": {
+          "n": 20,
+          "p50": 57.2,
+          "p95": 64.8,
+          "sizeOrRows": 1500273
+        },
+        "open1000": {
+          "n": 20,
+          "p50": 14.4,
+          "p95": 22.3,
+          "sizeOrRows": 12
+        },
+        "open20001": {
+          "n": 20,
+          "p50": 57.9,
+          "p95": 69.2,
+          "sizeOrRows": 11
+        },
+        "search": {
+          "n": 20,
+          "p50": 1.9,
+          "p95": 3.1
+        },
+        "firstPreview": {
+          "n": 20,
+          "p50": 2.5,
+          "p95": 29.5
+        },
+        "finalPreview": {
+          "n": 20,
+          "p50": 28.1,
+          "p95": 39.7,
+          "sizeOrRows": 4000
+        },
+        "decodedPreview": {
+          "n": 20,
+          "p50": 51.7,
+          "p95": 67.3,
+          "sizeOrRows": 4000
+        },
+        "remux": {
+          "n": 20,
+          "p50": 140.9,
+          "p95": 157.2
+        },
+        "transcode": {
+          "n": 20,
+          "p50": 149.6,
+          "p95": 179.2
+        }
+      },
+      "browser": {
+        "dropHandler20000Ms": {
+          "n": 20,
+          "p50": 9.6,
+          "p95": 13.9
+        },
+        "import20000Ms": {
+          "n": 20,
+          "p50": 49.9,
+          "p95": 67.4
+        },
+        "maxFrameGap20000Ms": {
+          "n": 20,
+          "p50": 11.2,
+          "p95": 15.2
+        },
+        "audioObjectUrls": {
+          "n": 20,
+          "p50": 0,
+          "p95": 0
+        },
+        "searchDomMs": {
+          "n": 420,
+          "p50": 3,
+          "p95": 5
+        },
+        "searchNextFrameMs": {
+          "n": 420,
+          "p50": 7.5,
+          "p95": 9.8
+        },
+        "arrowHandlerMs": {
+          "n": 800,
+          "p50": 0.2,
+          "p95": 0.4
+        },
+        "mountedAtEnd": {
+          "n": 20,
+          "p50": 12,
+          "p95": 12
+        },
+        "dropHandler1000Ms": {
+          "n": 20,
+          "p50": 8.7,
+          "p95": 11.5
+        },
+        "import1000Ms": {
+          "n": 20,
+          "p50": 9.2,
+          "p95": 12.2
+        },
+        "maxFrameGap1000Ms": {
+          "n": 20,
+          "p50": 21.5,
+          "p95": 26.1
+        },
+        "imageObjectUrls": {
+          "n": 20,
+          "p50": 12,
+          "p95": 12
+        },
+        "inspectLoadedMs": {
+          "n": 240,
+          "p50": 0.9,
+          "p95": 1.3
+        },
+        "quickLoadedMs": {
+          "n": 400,
+          "p50": 2.1,
+          "p95": 2.8
+        },
+        "dropHandler1Ms": {
+          "n": 20,
+          "p50": 2.4,
+          "p95": 3.3
+        },
+        "import1Ms": {
+          "n": 20,
+          "p50": 2.5,
+          "p95": 3.3
+        },
+        "maxFrameGap1Ms": {
+          "n": 20,
+          "p50": 7.5,
+          "p95": 8
+        },
+        "remainingObjectUrls": {
+          "n": 20,
+          "p50": 0,
+          "p95": 0
+        }
+      },
+      "observations": {
+        "desktop": {
+          "scan1000": [5.2,4.7,4.6,5.4,5.3,5.8,5.1,7.7,6.9,6.5,6.2,6.3,5.3,6.4,5.8,5.1,6,5.6,9.4,10.5],
+          "scan20001": [55.8,51.2,41.1,37.4,34.7,41.9,35.5,41.4,33.1,42.9,37.6,35.9,55.1,57.8,52.9,45.9,46.2,34.6,35.7,48.7],
+          "thumbnail": [34.3,24.4,26.9,25.8,19.3,25.5,26,26.8,24.6,24.4,19.4,18.6,22.8,19.3,21.6,21.7,23.2,19.7,21.6,21.9],
+          "cached": [3.6,3.2,3.3,3.5,4,4.2,3.5,4.2,3.3,3.3,2.8,3.2,3.3,3.1,3,3,3.4,3.8,3.6,3.9],
+          "inspector": [56.8,59.1,77.4,55.2,60,55.8,55,63.4,57.2,61.3,59.2,56,55.2,55.5,58.3,56.2,63.8,53.1,64.8,58.2],
+          "open1000": [48.2,15.5,12.8,12,12.4,12.1,22.3,14.4,15.8,14.4,13.7,13.9,16.1,18.5,14.4,14.1,17.1,20.1,12,18.7],
+          "open20001": [69.2,57.9,54.6,53.1,53,67.2,72.1,53.3,59.2,48.8,63.8,61.9,59.1,53.1,57.6,56.1,60.7,58.8,57.7,66.6],
+          "search": [3.1,2.8,3.1,2.6,1.9,1.9,3.2,1.8,1.8,2,1.9,1.5,1.9,2.2,1.6,1.6,1.4,1.9,2.3,1.8],
+          "firstPreview": [0.7,2.5,0.5,2.6,0.6,2.4,0.4,5.2,6.7,0.7,4.8,29.5,4.4,29.5,5.4,5.5,0.6,1,0.3,5.6],
+          "finalPreview": [19.9,12.2,87.6,34,19.5,31.8,16.2,37.5,28.6,18.8,36.9,37.7,25,39.7,26.3,26,28.4,28.6,27.6,28.1],
+          "decodedPreview": [50.1,32.5,117.5,55.2,42.1,52.7,38.7,60.6,54.5,40,67.3,61,50.3,65.6,47.5,48,49,55.7,53.2,51.7],
+          "remux": [138.4,160.1,157.2,152,155.2,153.5,149.2,136,142.1,143.7,146,140.9,148.5,133.8,133.6,132.8,128.2,127.8,127.1,137.5],
+          "transcode": [155.1,163.7,160.7,177,171.2,179.4,179.2,170.3,154.3,143.3,153.8,146.8,147.6,141.4,145.1,142.9,149.1,146.6,142.6,149.6]
+        },
+        "widths": [4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000,4000],
+        "browser": {
+          "dropHandler20000Ms": [26.7,10.9,13.9,10.6,9.5,8.6,9,9.6,10.6,8,8.5,9.6,11.8,9.7,13.1,13.4,9.2,8,9.1,8.5],
+          "import20000Ms": [139.2,65.3,50.8,46.3,47.5,45.6,48.1,53.5,58.8,44.7,49.9,50,49.2,48.1,67.4,67.3,53.2,52.8,49.6,49.9],
+          "maxFrameGap20000Ms": [57,13.2,14.2,10.9,9.9,8.8,11.1,9.9,11.1,8.2,8.9,12.8,12.1,11.2,13.5,13.7,15.2,8.3,12,12.2],
+          "audioObjectUrls": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+          "searchDomMs": [6.6,5.2,3.4,5,3.4,3.5,3.2,3.9,2.3,5.1,3,4.6,2.6,5.6,2.3,3.7,2.2,3.7,3.2,3.9,2,2.9,4,2.6,3.6,2,3.9,1.9,3.6,2.2,4.1,2.6,4.3,2.3,4.6,2.2,3.1,2.9,4.8,2.1,5,1.4,6.8,6.5,3.6,5.2,2.1,4.4,2.2,4.9,3,4.9,2.9,4.7,2.2,4.8,3.1,3.4,2.4,4,2.2,3.6,2.1,8.3,4.5,1.9,4.7,2.1,4,2.2,3.4,2.4,3.3,2.4,4.6,2.6,3.1,2.4,5.1,2.9,5.7,2.9,5,2.5,3.1,3.9,2,3.5,2.2,3.2,2.2,3,2.4,3.2,2.3,3.5,2,4.8,2.9,3.3,1.9,3.3,3,4,1.3,2.6,3.9,2,2.8,2.2,3.2,2,3.1,2.1,3.2,2,4.2,2.8,4,2.1,3.7,2.2,3.6,2.7,3,1.8,2.8,3.3,2,3.2,2.2,3.3,2.7,4.3,3.4,5.3,3.2,4.3,2.5,5.1,2.3,3.5,1.9,3.1,2.3,5.5,1.7,2.9,3.7,3,4.6,2.1,4.4,3,4.3,2.5,3.2,3,3.5,2.7,3.9,2.7,3,2.7,3.4,2.6,3.6,1.9,3.6,4.3,2.9,3.8,2.2,3.5,2.2,4,2.4,3.3,2.4,5.9,4.9,3,2.9,4.6,2.9,5,2.9,5,1.7,3.5,2.9,1.8,3,1.8,3.7,2.2,2.9,2,4,2,3.4,2.2,2.8,1.8,4.7,2.2,3.4,2.2,3.2,1.9,3.3,3.1,2.3,3.4,2,3.4,2,2.8,3.1,3.3,2.2,2.9,2.2,3,2.3,2.9,2.3,3,2.1,3.5,1.6,2.1,3.2,2.2,2.9,2.8,3.2,2.2,3,1.9,4.1,1.9,3.4,2.1,3,2.7,2.6,3,3.2,1.8,3.1,1.3,2.7,3.4,2.5,3.5,2.7,3.2,2,3.3,2.5,3.8,1.9,4.2,2,3.4,2.1,4.9,1.8,3.6,1.9,3.5,1.7,2.2,3.9,2.2,3.1,2.5,3,2.1,3.2,2.2,3,2.1,2.9,2.3,3,2.4,3.3,1.8,4.7,3,4.4,1.5,3.9,5.3,3.3,5.2,3.5,4.3,3.2,3.8,3.4,5.6,2.7,4.2,3.6,5.2,2.5,6.3,2.3,5,2.7,4.4,1.5,2.5,3,3.3,2.9,2,3.4,2.2,4.3,2.1,3.3,3.1,3.5,2.2,3.3,2.2,4.5,2.7,4,3.2,4.1,1.5,2.7,5.9,3.3,4.7,2.9,2.9,3,2.8,2,3,2.3,3.3,3,4.2,2.8,3.4,3,3.3,3,4,1.6,2.9,4.4,2,3.8,2.2,3.4,2.1,3.9,2.2,3.5,2.2,3.3,1.9,3.2,2,3.4,2.7,4.5,2.3,3.7,1.4,2.5,3.4,1.9,3.5,2,3.3,2.3,3.1,2.1,3.1,1.8,3,3,3.3,2.2,3.3,2.1,2.8,2.4,3.3,1.6,2.9,3,3.3,3.6,2.9,3.8,2,4.5,2.6,4.7,3,5,2.6,4.6,2.7,3.2,2.8,4.9,3,5.2,1.5],
+          "searchNextFrameMs": [8.5,6.5,7.6,7.1,8.1,7.4,7.3,8.1,7.1,7.2,7.4,7.3,7.5,7.9,7.4,7.4,7.9,7.9,7.2,7.2,7.2,11.2,7.5,7.8,7.5,7,7.4,7.6,7.8,7.5,7.7,7.8,7.3,8,7.1,7.3,7.8,7.6,7.8,7.7,7.2,8,8,8.6,4.9,7.1,9.8,5.6,7.3,7.6,7.5,7.2,8.1,7.7,7.6,7.5,7.9,7.4,7.2,7.1,7.6,7.4,7.7,9.4,6.2,8.1,12,7.1,8.3,7.1,7.3,8.4,7.3,7.3,7.8,7.6,7.4,7.5,7.6,7.2,7.6,8.1,15.8,8.8,7.7,7.1,7.3,7.6,7.5,7.6,7.8,7.1,7.4,7.3,7.5,7.1,7.5,7.2,7.9,7.3,7.8,8.3,7.3,7.5,8.7,7.6,7.3,7.1,7.1,7.4,7.1,7.3,7.6,7.5,7.3,7.9,7.2,7.7,7.3,7.6,7.7,11.3,4.7,3.8,5.4,7.5,9.1,7.1,7.5,7.8,7.1,7.6,8,7.2,7.5,7.7,8,7.3,7.3,7.4,7.4,7.6,2.8,11.5,9.6,7.5,7.2,7.7,8.4,7.7,7.4,7.5,7.4,7.3,8,7.4,7,7.5,7.6,7.6,7.4,7.1,11.9,11.3,5.4,9.4,7.7,7.3,7.7,7.4,7.2,7.2,7.5,7.5,7.4,7,7.9,7.4,7.1,8.3,6,11.2,10.9,6.5,3.9,8.2,7.5,7.6,7.6,7.5,7.3,7.7,7.1,7.4,7.2,7.3,7.1,7.2,7.4,7.5,7.3,7.4,7.6,7.2,7.3,7.7,8.8,7.1,8,7.7,7.8,7.5,7.2,7.5,7.6,7.6,7.8,7.7,8.2,7.7,7.1,8.2,7.3,7.1,7.5,12.1,9.9,10.1,10.4,6.6,8.3,8.1,7.8,8.2,7.8,7.9,7.7,7.5,7.4,7.5,7.3,7.3,7.3,7.6,7.6,7.4,7.4,7.9,7.2,7.6,7.4,8.1,8.1,7.1,7.3,7.4,8.5,7.6,7.4,7.6,7.4,7.4,7.7,7.4,8.4,7.8,7.3,13,8.8,5.4,7.7,7.2,8.1,8.7,7.3,7.9,7.9,7.6,7.9,8.5,8.1,7.5,7.9,7.7,8.2,8.1,7.8,9.8,10.9,7.7,7.2,7.5,7.2,7.7,7.4,7.7,7.6,7.4,4.7,6.4,11.5,6,6.5,7.9,7.6,6.3,7.4,8.2,8.3,8.7,7.3,7.9,8,7.3,7.4,7.2,7.1,7.4,7,7.2,7.9,8,8,7.1,7.2,7.6,7.2,8,7.4,7.2,7.6,7.2,7,7.8,7.5,8.7,13,7.9,7.2,7.9,7.2,7.3,7.8,7.3,7.6,7.5,7.3,7.3,7.1,7.6,7.3,7.6,4.1,11.4,4,5.9,7.1,7.4,7.8,7.4,7.3,8.1,7.1,7.3,7.5,7.5,7.4,7.2,7.2,7.3,7.3,7.2,7.5,3.8,6.4,8.8,9.8,7.4,7.6,7.7,8,7.6,7.7,7.4,7.4,7.4,7.2,7.3,7,7.7,7.4,7.9,7.4,11.9,9.7,9.1,8.7,7.3,7.5,7.4,11.7,10.9,7.5,7.6,7,8,7.5,7.9,7.6,7.4,7.5,7.5,8.1,7.8,7.6,8,7.5,7.4,7.6,8],
+          "arrowHandlerMs": [0.8,0.1,0.2,0.1,0.4,0.2,0.2,0.3,0.3,0.3,0.3,0.2,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.3,0.2,0.3,0.2,0.5,0.3,0.3,0.3,0.2,0.2,0.3,0.3,0.3,0.3,0.4,0.2,0.2,0.3,0.3,0.1,0.1,0.4,0.2,0.2,0.2,0.4,0.2,0.3,0.2,0.3,0.2,0.2,0.3,0.3,0.3,0.3,0.2,0.1,0.3,0.2,0.3,0.2,0.3,0.3,0.3,0.3,0.2,0.2,0.2,0.4,0.4,0.2,0.5,0.4,0.3,0.5,0.2,0.3,0.4,0.2,0.2,0.1,0.3,0.1,0.1,0.3,0.2,0.2,0.2,0.3,0.2,0.3,0.3,0.1,0.1,0.3,0.4,0.5,0.3,0.2,0.2,0.3,0.3,0.3,0.4,0.2,0.3,0.2,0.3,0.1,0.2,0.3,0.2,0.2,0.2,0.3,0.2,0.3,0.2,0.2,0.2,0.2,0.1,0.2,0.3,0.2,0.2,0.3,0.2,0.2,0.1,0.2,0.2,0.2,0.1,0.5,0.4,0.3,0.2,0.3,0.3,0.3,0.3,0.6,0.3,0.2,0.2,0.3,0.3,0.1,0.4,0.3,0.2,0.2,0.2,0.2,0.3,0.3,0.2,0.3,0.2,0.1,0.1,0.1,0.2,0.1,0.2,0.1,0.1,0.3,0.2,0.2,0.3,0.2,0.3,0.1,0.2,0.1,0.4,0.2,0.1,0.2,0.3,0.2,0.4,0.1,0.3,0.2,0.2,0.2,0.3,0.2,0.2,0.2,0.2,0.1,0.2,0.2,0.3,0.1,0.3,0.2,0.2,0.2,0.3,0.1,0.2,0.2,0.2,0.3,0.2,0.2,0.1,0.2,0.3,0.2,0.2,0.2,0.2,0.3,0.3,0.3,0.2,0.2,0.2,0.3,0.2,0.2,0.3,0.5,0.2,0.2,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.4,0.1,0.3,0.6,0.1,0.5,0.5,0.4,0.2,0.5,0.2,0.3,0.2,0.4,0.3,0.4,0.4,0.3,0.4,0.4,0.6,0.3,0.3,0.6,0.3,0.4,0.4,0.4,0.3,0.4,0.3,0.3,0.3,0.4,0.3,0.4,0.3,0.6,0.5,0.3,0.3,0.2,0.3,0.3,0.5,0.3,0.2,0.2,0.3,0.3,0.3,0.2,0.2,0.2,0.3,0.2,0.2,0.2,0.2,0.3,0.2,0.4,0.2,0.3,0.3,0.2,0.3,0.2,0.2,0.2,0.2,0.2,0.3,0.2,0.2,0.2,0.3,0.3,0.2,0.5,0.5,0.3,0.3,0.1,0.3,0.1,0.1,0.2,0.4,0.2,0.2,0.3,0.3,0.3,0.3,0.2,0.4,0.3,0.2,0.3,0.2,0.2,0.3,0.4,0.2,0.4,0.3,0.4,0.1,0.3,0.3,0.4,0.3,0.5,0.3,0.6,0.2,0.4,0.4,0.2,0.2,0.2,0.2,0.3,0.2,0.2,0.2,0.3,0.2,0.2,0.1,0.2,0.3,0.2,0.1,0.2,0.2,0.2,0.2,0.2,0.2,0.4,0.1,0.2,0.2,0.1,0.2,0.2,0.2,0.3,0.2,0.1,0.1,0.2,0.2,0.2,0.2,0.1,0.2,0.4,0.2,0.3,0.1,0.2,0.1,0.2,0.2,0.1,0.2,0.2,0.2,0.1,0.2,0.3,0.2,0.1,0.3,0.2,0.4,0.1,0.2,0.3,0.1,0.1,0.2,0.3,0.1,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.3,0.1,0.1,0.4,0.2,0.2,0.2,0.3,0.2,0.2,0.3,0.2,0.2,0.1,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,1.7,0.2,0.2,0.4,0.2,0.1,0.2,0.1,0.2,0.1,0.2,0.1,0.1,0.2,0.3,0.3,0.1,0.3,0.3,0.2,0.2,0.1,0.3,0.3,0.3,0.2,0.2,0.3,0.2,0.2,0.2,0.3,0.3,0.3,0.2,0.3,0.2,0.2,0.2,0.3,0.3,0.2,0.3,0.1,0.2,0.3,0.2,0.2,0.3,0.1,0.1,0.2,0.3,0.3,0.3,0.3,0.3,0.2,0.1,0.2,0.2,0.1,0.2,0.4,0.1,0.2,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.3,0.3,0.1,0.2,0.2,0.2,0.3,0.1,0.3,0.1,0.1,0.4,0.2,0.2,0.2,0.2,0.3,0.2,0.3,0.1,0.3,0.3,0.2,0.3,0.1,0.3,0.3,0.2,0.2,0.1,0.2,0.1,0.2,0.4,0.2,0.2,0.2,0.2,0.3,0.5,0.2,0.3,0.3,0.3,0.2,0.3,0.1,0.2,0.3,0.3,0.2,0.2,0.4,0.3,0.2,0.1,0.2,0.3,0.2,0.2,0.2,0.3,0.3,0.2,0.3,0.2,0.3,0.1,0.2,0.3,0.2,0.2,0.2,0.2,0.1,0.2,0.1,0.1,0.2,0.1,0.2,0.1,0.3,0.2,0.2,0.2,0.1,0.3,0.3,0.3,0.3,0.1,0.2,0.1,0.2,0.3,0.2,0.1,0.3,0.4,0.2,0.2,0.2,0.3,0.3,0.4,0.3,0.3,0.3,0.4,0.2,0.2,0.2,0.2,0.3,0.2,0.3,0.2,0.3,0.3,0.2,0.3,0.2,0.1,0.2,0.3,0.2,0.2,0.2,0.1,0.3,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.3,0.1,0.2,0.3,0.3,0.2,0.3,0.2,0.3,0.3,0.3,0.3,0.2,0.1,0.1,0.2,0.3,0.1,0.2,0.1,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.2,0.3,0.1,0.2,0.2,0.3,0.2,0.3,0.2,0.2,0.2,0.3,0.2,0.3,0.3,0.4,0.1,0.2,0.2,0.4,0.2,0.2,0.3,0.3,0.1,0.2,0.2,0.2,0.2,0.3,0.1,0.2,0.3,0.2,0.2,0.1,0.2,0.3,0.3,0.3,0.1,0.2,0.2,0.4,0.3,0.3,0.2,0.1,0.1,0.3,0.2,0.2,0.2,0.2,0.3,0.2,0.2,0.3,0.1,0.3,0.4,0.3,0.3,0.4,0.2,0.3,0.2,0.1,0.2,0.2,0.2,0.2,0.1,0.1,0.1,0.2,0.3,0.2,0.2,0.3,0.3,0.2,0.2,0.2,0.2,0.2,0.3,0.2,0.3,0.3,0.2,0.2,0.3,0.3,0.2,0.2,0.2,0.3,0.3,0.3,0.3,0.2,0.3,0.3,0.3],
+          "mountedAtEnd": [12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12],
+          "dropHandler1000Ms": [11.5,9.1,9,8.7,9.4,8.8,9.5,10.1,6.9,99.7,8.7,7.8,6.8,8.7,8.1,7.7,8,7.9,6.9,6.7],
+          "import1000Ms": [12.2,9.8,9.5,9.4,10,9.5,10.2,10.7,7.6,100.1,9.2,8.5,7.4,9.3,8.8,8.3,8.6,8.5,7.3,7.2],
+          "maxFrameGap1000Ms": [26.1,22.1,22.1,22.1,25.1,20.8,24.9,25.4,20.1,111.7,20.5,21.5,18.3,23.7,23.7,21.2,19.8,19,18.1,17.9],
+          "imageObjectUrls": [12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12],
+          "inspectLoadedMs": [2.2,0.4,0.9,0.8,0.7,0.7,0.8,0.9,1.1,1.1,0.8,0.8,1.2,0.7,1,1,0.7,0.8,0.9,0.6,0.8,0.9,0.8,1,1.4,0.7,0.9,0.8,0.8,0.7,0.8,1,1.1,1,0.8,1.1,1.2,0.8,0.7,0.8,1.6,0.7,0.7,0.6,0.9,1.3,0.9,0.8,1.6,0.7,0.8,1.1,0.8,1,0.8,0.8,1,1.2,1,1.3,1,0.9,0.8,0.5,0.8,0.8,1,0.6,0.9,1.2,1,0.9,1,0.9,1,0.9,1,1,0.7,1,1.1,1,1,1,1,0.7,0.9,0.8,0.9,0.7,0.8,1,1.1,0.9,1.2,1,1.3,0.7,0.8,1.2,0.7,0.8,0.7,0.8,1.5,1,0.7,1.2,0.9,0.4,0.7,0.6,0.8,0.7,0.9,0.9,0.9,0.9,1.7,1.1,0.9,0.9,0.6,0.8,0.6,0.8,0.7,0.7,0.8,0.9,0.8,1.2,1.3,0.7,0.7,0.5,0.6,1.5,0.7,0.6,0.7,0.9,0.8,0.7,1.1,0.5,0.6,0.7,0.6,0.8,0.7,0.9,0.9,1,0.9,1.2,1.5,0.9,1.1,1.2,1,0.8,1.1,1.2,0.8,1,1.1,1.2,1.5,1.2,1,0.8,0.8,0.8,1,0.8,0.9,0.9,1.3,1.2,1.3,0.6,0.6,0.6,1.1,1,0.7,0.8,1,0.7,1.1,1,0.9,0.9,0.7,0.9,0.8,0.8,0.9,0.9,1.1,1.1,1.1,1,1.1,0.5,0.7,1.1,0.8,0.7,0.7,0.9,0.7,0.7,1.1,1,1.4,0.4,0.7,0.7,0.9,0.8,0.8,0.7,0.8,1,0.9,1,1.4,0.5,0.8,0.6,0.7,0.5,0.7,1.1,0.8,0.6,1,0.7],
+          "quickLoadedMs": [5.3,2.1,1.8,2.3,2.2,1.9,1.8,2.7,1.7,1.8,2.4,2.3,1.7,2,2.2,2.1,1.8,1.9,1.8,1.8,2.1,2.8,2.5,1.9,1.9,1.9,2.4,2.1,1.7,2.2,1.9,2.8,2.3,2,2.5,3,2.2,2.2,1.8,2.1,2,2.3,2.1,2.3,1.8,2.3,1.9,1.9,1.9,2.1,1.9,2,1.9,2.2,2.2,2.1,2.1,2.2,2.4,2.4,2.3,2.6,1.6,1.5,2.3,2,1.9,2,2,2,2,1.9,2,2.1,2.2,1.8,1.9,1.8,2.3,2,2.2,3.1,3.1,2.2,2.3,2.5,1.7,2.2,2.8,2.1,2,1.5,1.7,1.5,1.8,1.7,2.1,1.8,2.3,1.9,2.2,2,1.9,2.8,1.8,1.8,2.6,1.9,1.9,2,2,2,2.3,1.9,2,1.8,2.1,2.1,1.8,1.9,2.5,2.1,1.7,2.5,2.7,2.7,2.3,1.9,2.2,2.7,2.5,2.1,1.8,2.4,2.2,1.8,2.1,2.7,2.2,2.4,2.5,2.7,1.8,2.4,1.7,2.7,1.9,2.4,2.1,2.4,1.8,2.7,2.3,2.3,2.5,2.4,3.2,1.9,2.7,2.1,2.5,2.2,1.7,1.8,2.3,2.1,1.9,1.9,2.6,2.5,1.8,1.8,2.4,1.7,1.9,1.9,1.6,1.7,2.1,2.7,2,2.1,2.5,2.1,2.3,1.8,2,1.9,1.9,1.7,1.9,2.7,1.8,1.8,1.6,1.9,2.1,1.8,2.7,2,2.2,1.9,1.5,1.9,2.2,1.9,2.1,2.5,2,2.5,2.6,2.1,2.3,2.3,1.9,2.3,2.2,2,1.8,1.9,2.2,2,1.7,2.1,2.1,2,1.8,1.8,2,2.6,1.6,2,2.1,1.8,2.1,2.3,2.3,2.4,2.2,1.8,3,1.8,1.7,3,2.3,1.9,1.7,1.8,2,2.3,1.9,1.8,1.9,2.7,1.7,2,1.8,2,2,1.8,2.5,2,2,2.6,2.2,1.9,2,2,2.5,2,2.2,2.3,2.4,2.5,2.1,2.2,3.2,2.8,2.5,1.9,2.7,2.1,2.3,2.6,2.6,1.8,3,3,2.1,2,1.7,1.9,2.5,2.7,2.4,2.1,1.9,2.5,2.4,2.2,2.3,2.3,2.1,3.2,2.7,2.6,2.3,2.2,1.9,1.7,2.4,2.3,2.2,2.4,2.4,2.5,3.1,2.4,2.7,2,2.9,2.6,3.4,2.7,2.4,1.9,2.3,2.1,2.1,1.8,2.5,2.5,2.4,2.8,2.5,2.2,2.3,2.2,2.2,2.4,2.3,1.8,1.7,2,2.2,1.9,1.6,2.1,2.1,1.9,2,1.8,2.1,1.7,1.5,1.7,1.7,2.2,1.6,1.9,2.2,2.2,2.3,1.9,1.6,2.3,1.8,2,1.8,1.8,1.9,2.3,1.9,1.9,1.7,1.9,2.3,1.9,2.8,1.6,1.9,2.2,2.2,2.2,2.2,1.6,1.9,1.5,2.4,1.6,1.9,1.6,2.4,1.7,2.1,2.5,2.1,2.2,1.9,1.9],
+          "dropHandler1Ms": [3.4,2.9,2.6,2.5,2.7,2.7,2.2,2.1,2.1,2.1,2.6,1.9,2.2,2.3,2.4,3.3,2.4,2.1,2.4,2],
+          "import1Ms": [3.5,3,2.7,2.5,2.8,2.7,2.2,2.2,2.1,2.1,2.7,1.9,2.2,2.4,2.6,3.3,2.5,2.3,2.5,2.1],
+          "maxFrameGap1Ms": [7.6,7.5,7.5,7.7,5,7.2,8,7.1,7.4,7.5,7.6,7.4,7.5,8.4,7.4,5.2,7.5,7.7,6.6,7.3],
+          "remainingObjectUrls": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+        }
+      }
+    }
+  }
+}
